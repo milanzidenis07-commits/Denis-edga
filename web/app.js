@@ -195,11 +195,53 @@ async function prepareVideoFile(file) {
   };
 }
 
-const firebaseConfig = window.LUDT_FIREBASE_CONFIG;
-if (!firebaseConfig || !firebaseConfig.apiKey || !firebaseConfig.projectId) {
-  el("config-missing-view").classList.remove("hidden");
+const APK_DOWNLOAD_URL =
+  "https://github.com/milanzidenis07-commits/Denis-edga/releases/download/latest-apk/let-us-discuss-together.apk";
+
+function isAndroidBrowser() {
+  return /Android/i.test(navigator.userAgent || "");
+}
+
+function isStandaloneMode() {
+  return (
+    window.matchMedia?.("(display-mode: standalone)")?.matches ||
+    window.navigator.standalone === true
+  );
+}
+
+function triggerApkDownload() {
+  const link = document.createElement("a");
+  link.href = APK_DOWNLOAD_URL;
+  link.setAttribute("download", "let-us-discuss-together.apk");
+  link.rel = "noopener";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+
+function startWebExperience() {
+  el("apk-download-view")?.classList.add("hidden");
+  const firebaseConfig = window.LUDT_FIREBASE_CONFIG;
+  if (!firebaseConfig || !firebaseConfig.apiKey || !firebaseConfig.projectId) {
+    el("config-missing-view").classList.remove("hidden");
+  } else {
+    bootstrapApp(firebaseConfig);
+  }
+}
+
+const urlParams = new URLSearchParams(window.location.search);
+const forceWeb = urlParams.get("web") === "1" || sessionStorage.getItem("ludt_use_web") === "1";
+const shouldAutoDownloadApk = isAndroidBrowser() && !isStandaloneMode() && !forceWeb;
+
+if (shouldAutoDownloadApk) {
+  el("apk-download-view").classList.remove("hidden");
+  setTimeout(triggerApkDownload, 250);
+  el("continue-web-btn").addEventListener("click", () => {
+    sessionStorage.setItem("ludt_use_web", "1");
+    startWebExperience();
+  });
 } else {
-  bootstrapApp(firebaseConfig);
+  startWebExperience();
 }
 
 function bootstrapApp(config) {
