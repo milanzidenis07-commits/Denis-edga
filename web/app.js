@@ -29,6 +29,11 @@ import {
   getGenerativeModel,
   GoogleAIBackend
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-ai.js";
+import {
+  initializeAppCheck,
+  ReCaptchaEnterpriseProvider,
+  ReCaptchaV3Provider
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app-check.js";
 
 const CONSTANTS = {
   CONTRIBUTION_TZS: 500,
@@ -246,6 +251,17 @@ if (shouldAutoDownloadApk) {
 
 function bootstrapApp(config) {
   const app = initializeApp(config);
+  if (config.recaptchaEnterpriseSiteKey) {
+    initializeAppCheck(app, {
+      provider: new ReCaptchaEnterpriseProvider(config.recaptchaEnterpriseSiteKey),
+      isTokenAutoRefreshEnabled: true
+    });
+  } else if (config.recaptchaSiteKey) {
+    initializeAppCheck(app, {
+      provider: new ReCaptchaV3Provider(config.recaptchaSiteKey),
+      isTokenAutoRefreshEnabled: true
+    });
+  }
   const auth = getAuth(app);
   const db = getFirestore(app, config.databaseId || CONSTANTS.DEFAULT_DATABASE_ID);
   const ai = getAI(app, { backend: new GoogleAIBackend() });
@@ -1151,7 +1167,7 @@ function bootstrapApp(config) {
         });
       } catch (primaryErr) {
         const msgLower = String(primaryErr?.message || "").toLowerCase();
-        if (msgLower.includes("403") || msgLower.includes("app check") || msgLower.includes("400")) {
+        if (msgLower.includes("401") || msgLower.includes("403") || msgLower.includes("app check") || msgLower.includes("400")) {
           throw primaryErr;
         }
         botMsg.text = "Denis Chatbot anafikiria...";
@@ -1174,7 +1190,12 @@ function bootstrapApp(config) {
     } catch (err) {
       state.aiMessages = state.aiMessages.filter((m) => m.id !== botMsg.id);
       const errBox = el("ai-error-box");
-      errBox.textContent = err?.message || "Imeshindikana kuwasiliana na Denis Chatbot.";
+      const rawMsg = err?.message || "Imeshindikana kuwasiliana na Denis Chatbot.";
+      if (rawMsg.toLowerCase().includes("app check")) {
+        errBox.textContent = `${rawMsg} — Kidokezo: Kwenye Firebase Console (App Check → APIs → Firebase AI Logic), weka Unenforce kwa Web au weka Web reCAPTCHA Site Key kwenye WEB_FIREBASE_CONFIG.`;
+      } else {
+        errBox.textContent = rawMsg;
+      }
       errBox.classList.remove("hidden");
     } finally {
       state.aiBusy = false;

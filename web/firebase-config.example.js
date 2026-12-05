@@ -7,5 +7,7 @@ window.LUDT_FIREBASE_CONFIG = {
   storageBucket: "",
   messagingSenderId: "",
   appId: "",
+  recaptchaSiteKey: "",
+  recaptchaEnterpriseSiteKey: "",
   databaseId: "ai-studio-android-letusdis-d5a3b699-7e00-44ee-95b9-5d0ba72845e4"
 };
