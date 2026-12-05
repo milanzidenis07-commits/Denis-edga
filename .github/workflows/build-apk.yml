@@ -77,7 +77,30 @@ jobs:
             echo "Warning: app/google-services.json is missing. Add GOOGLE_SERVICES_JSON in GitHub Repository Secrets for Google Sign-In and Firestore."
           fi
           if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
-            echo "$DEBUG_KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > debug.keystore || rm -f debug.keystore
+            python3 - <<'PY'
+          import base64, os, sys
+          raw = os.environ.get("DEBUG_KEYSTORE_BASE64", "").strip()
+          if raw.startswith("```"):
+              lines = [l for l in raw.splitlines() if not l.strip().startswith("```")]
+              raw = "".join(lines)
+          cleaned = "".join(raw.split())
+          try:
+              decoded = base64.b64decode(cleaned, validate=True)
+              with open("debug.keystore", "wb") as f:
+                  f.write(decoded)
+          except Exception as e:
+              summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+              if summary_path:
+                  with open(summary_path, "a", encoding="utf-8") as s:
+                      s.write("### DEBUG_KEYSTORE_BASE64 si sahihi\n")
+                      s.write(f"Secret `DEBUG_KEYSTORE_BASE64` ina makosa ({e}). Hakikisha umenakili maudhui yote ya `debug.keystore.base64` bila kubadilisha herufi yoyote.\n")
+              print(f"ERROR: Invalid DEBUG_KEYSTORE_BASE64 secret: {e}", file=sys.stderr)
+              sys.exit(1)
+          PY
+            if ! keytool -list -keystore debug.keystore -storepass android >/dev/null 2>&1; then
+              echo "ERROR: DEBUG_KEYSTORE_BASE64 decoded file is not a valid Android debug keystore." >&2
+              exit 1
+            fi
           elif [ -f debug.keystore.base64 ]; then
             base64 -d debug.keystore.base64 > debug.keystore || rm -f debug.keystore
           fi
