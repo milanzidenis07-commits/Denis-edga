@@ -39,9 +39,16 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Restore cached debug keystore (fallback)
+        uses: actions/cache@v4
+        with:
+          path: debug.keystore
+          key: ci-debug-keystore-${{ github.repository }}-v1
+
       - name: Prepare debug keystore and environment config
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
           if [ -n "$GOOGLE_SERVICES_JSON" ]; then
             python3 - <<'PY'
@@ -69,7 +76,9 @@ jobs:
           if [ ! -f app/google-services.json ]; then
             echo "Warning: app/google-services.json is missing. Add GOOGLE_SERVICES_JSON in GitHub Repository Secrets for Google Sign-In and Firestore."
           fi
-          if [ -f debug.keystore.base64 ]; then
+          if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
+            echo "$DEBUG_KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > debug.keystore || rm -f debug.keystore
+          elif [ -f debug.keystore.base64 ]; then
             base64 -d debug.keystore.base64 > debug.keystore || rm -f debug.keystore
           fi
           if [ ! -f debug.keystore ] || ! keytool -list -keystore debug.keystore -storepass android >/dev/null 2>&1; then
@@ -79,7 +88,12 @@ jobs:
               -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
           fi
-          keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E "SHA1:|SHA256:" || true
+          SHA1_LINE=$(keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep "SHA1:" | head -n 1 || true)
+          echo "$SHA1_LINE"
+          if [ -n "$GITHUB_STEP_SUMMARY" ] && [ -n "$SHA1_LINE" ]; then
+            echo "### APK Signing Fingerprint" >> "$GITHUB_STEP_SUMMARY"
+            echo "\`$SHA1_LINE\`" >> "$GITHUB_STEP_SUMMARY"
+          fi
           if [ ! -f .env ] && [ -f .env.example ]; then
             cp .env.example .env
           fi
