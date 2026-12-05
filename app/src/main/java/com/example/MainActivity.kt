@@ -77,6 +77,7 @@ import com.example.ui.theme.DiscussTogetherTheme
 import com.example.ui.theme.GoldBright
 import com.example.ui.theme.VerifiedGreen
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -104,6 +105,33 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun AppContent() {
+    val context = LocalContext.current
+    val isFirebaseInitialized = remember(context) { FirebaseApp.getApps(context).isNotEmpty() }
+    if (!isFirebaseInitialized) {
+        Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0)) { innerPadding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "Usanidi wa Firebase bado haujaunganishwa",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.size(12.dp))
+                Text(
+                    text = "Kwenye GitHub Repository yako, weka Secret inayoitwa GOOGLE_SERVICES_JSON kisha jenga APK upya ili kuingia na majadiliano yafanye kazi.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+        }
+        return
+    }
+
     var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
 
     DisposableEffect(Unit) {
