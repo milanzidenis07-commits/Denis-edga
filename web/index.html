@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0C4F48" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Let Us Discuss" />
+  <title>Let Us Discuss Together • Web &amp; iPhone</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Missing Config Screen -->
+  <section id="config-missing-view" class="auth-screen hidden">
+    <div class="auth-card">
+      <img src="./icon.svg" alt="Let Us Discuss Together" class="auth-logo" />
+      <h1>LET US DISCUSS TOGETHER</h1>
+      <p class="auth-subtitle">
+        Usanidi wa Firebase Web bado haujapakiwa kwenye tovuti hii. Hakikisha GitHub Secret
+        <strong>GOOGLE_SERVICES_JSON</strong> ipo kisha endesha GitHub Pages deployment.
+      </p>
+    </div>
+  </section>
+
+  <!-- Sign-In Screen -->
+  <section id="auth-view" class="auth-screen hidden">
+    <div class="auth-card">
+      <img src="./icon.svg" alt="Let Us Discuss Together" class="auth-logo" />
+      <h1>LET US DISCUSS TOGETHER</h1>
+      <p class="auth-subtitle">
+        Majadiliano ya mada mbalimbali • Picha, Video &amp; Denis Chatbot (TZS 500)
+      </p>
+
+      <div class="feature-pills">
+        <span class="pill">Biashara &amp; Kilimo</span>
+        <span class="pill">Picha &amp; Video</span>
+        <span class="pill gold">Denis Chatbot AI</span>
+        <span class="pill gold">Airtel &amp; Tigo Lipa</span>
+      </div>
+
+      <div id="auth-error" class="error-box hidden"></div>
+
+      <button id="google-signin-btn" class="btn-primary" type="button">
+        <span>Ingia kwa Google</span>
+      </button>
+
+      <div class="ios-tip">
+        <strong>Unatumia iPhone (Safari)?</strong><br />
+        Bonyeza alama ya <em>Share (mshale wa juu)</em> kisha chagua
+        <strong>Add to Home Screen</strong> ili app hii ikae kwenye skrini yako kama programu ya kawaida.
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Authenticated App Shell -->
+  <div id="app-shell" class="app-shell hidden">
+    <header class="topbar">
+      <div class="brand-block">
+        <h2>LET US DISCUSS TOGETHER</h2>
+        <div class="user-status-row">
+          <span id="user-name-label" class="user-name">Mwanachama</span>
+          <span id="access-badge" class="status-badge">Lipia TZS 500</span>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="top-denis-ai-btn" class="icon-btn" type="button" title="Fungua Denis Chatbot" aria-label="Fungua Denis Chatbot">
+          <span class="denis-ring"><span class="denis-ring-inner">✦</span></span>
+        </button>
+        <button id="signout-btn" class="icon-btn" type="button" title="Toka kwenye akaunti" aria-label="Toka kwenye akaunti">
+          ⎋
+        </button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- TOPICS TAB -->
+      <section id="tab-topics">
+        <div id="locked-banner" class="banner hidden">
+          <span style="font-size:1.35rem;">🔒</span>
+          <div>
+            <strong>Mijadala Imefungwa • Changia TZS 500</strong>
+            <span>Bofya hapa kulipa kwa Airtel 327714396, Tigo 179212374 au Control Number.</span>
+          </div>
+        </div>
+
+        <div id="category-chips" class="chip-row"></div>
+        <div id="topics-list"></div>
+      </section>
+
+      <!-- DENIS AI TAB -->
+      <section id="tab-denis-ai" class="hidden">
+        <div class="ai-container">
+          <div class="ai-header">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span class="denis-ring animated"><span class="denis-ring-inner">✦</span></span>
+              <div>
+                <div style="font-weight:800;font-size:0.98rem;">Denis Chatbot</div>
+                <div id="ai-subtitle" style="font-size:0.78rem;color:var(--muted);">
+                  AI ya Jamii • Uliza chochote au tuma picha
+                </div>
+              </div>
+            </div>
+            <button id="ai-reset-btn" class="btn-secondary hidden" type="button">Anza Upya</button>
+          </div>
+
+          <div id="ai-error-box" class="error-box hidden" style="margin:10px 12px 0;"></div>
+
+          <div id="ai-messages" class="chat-messages"></div>
+
+          <div class="composer">
+            <div id="ai-image-preview-bar" class="composer-banner hidden">
+              <span id="ai-image-name">Picha imeambatishwa</span>
+              <button id="ai-remove-image-btn" class="bubble-action-btn" type="button">Ondoa ✕</button>
+            </div>
+            <div class="composer-row">
+              <label class="icon-btn" title="Ambatanisha picha" aria-label="Ambatanisha picha">
+                🖼️
+                <input id="ai-image-input" type="file" accept="image/*" class="hidden" />
+              </label>
+              <textarea id="ai-input" class="composer-input" rows="1" placeholder="Uliza Denis Chatbot chochote..."></textarea>
+              <button id="ai-send-btn" class="send-btn" type="button" aria-label="Tuma kwa Denis Chatbot">➤</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAYMENT TAB -->
+      <section id="tab-payment" class="hidden">
+        <div id="payment-status-card" class="card"></div>
+
+        <div class="card">
+          <h3 style="margin:0 0 10px;font-size:1rem;">Njia za Kulipia TZS 500 (DENIS MILANZI)</h3>
+
+          <div class="lipa-card">
+            <div>
+              <span class="lipa-badge airtel">AIRTEL MONEY LIPA NAMBA</span>
+              <div style="font-weight:800;font-size:1.08rem;">327714396</div>
+              <div style="font-size:0.78rem;color:var(--muted);">Piga *150*60# &gt; Lipa Bili &gt; 327714396</div>
+            </div>
+            <button class="btn-secondary copy-btn" data-copy="327714396" type="button">Nakili</button>
+          </div>
+
+          <div class="lipa-card">
+            <div>
+              <span class="lipa-badge tigo">TIGO PESA (MIXX BY YAS)</span>
+              <div style="font-weight:800;font-size:1.08rem;">179212374</div>
+              <div style="font-size:0.78rem;color:var(--muted);">Piga *150*01# &gt; Lipa kwa Simu &gt; 179212374</div>
+            </div>
+            <button class="btn-secondary copy-btn" data-copy="179212374" type="button">Nakili</button>
+          </div>
+
+          <div class="lipa-card">
+            <div>
+              <span class="lipa-badge ctrl">CONTROL NUMBER YAKO</span>
+              <div id="user-control-number" style="font-weight:800;font-size:1.08rem;">99500000000</div>
+              <div style="font-size:0.78rem;color:var(--muted);">M-Pesa, Tigo, Airtel, Halopesa au Benki</div>
+            </div>
+            <button id="copy-ctrl-btn" class="btn-secondary" type="button">Nakili</button>
+          </div>
+        </div>
+
+        <div id="join-code-card" class="card hidden">
+          <h3 style="margin:0 0 8px;font-size:1rem;color:var(--verified-green);">Join Code Yako Ipo Tayari!</h3>
+          <p id="join-code-hint" style="margin:0 0 10px;font-size:0.86rem;color:var(--muted);"></p>
+          <div class="field">
+            <label for="join-code-input">Ingiza Join Code (mfano: LUDT-XXXXXX)</label>
+            <input id="join-code-input" type="text" placeholder="LUDT-..." />
+          </div>
+          <button id="redeem-code-btn" class="btn-primary" type="button">Fungua Majadiliano Sasa</button>
+        </div>
+
+        <div class="card">
+          <h3 style="margin:0 0 10px;font-size:1rem;">Tuma Taarifa za Muamala wa TZS 500</h3>
+          <div class="field">
+            <label for="pay-channel">Njia Uliyotumia</label>
+            <select id="pay-channel">
+              <option value="airtel_lipa">Airtel Money Lipa Namba (327714396)</option>
+              <option value="tigo_lipa">Tigo Pesa Lipa Namba (179212374)</option>
+              <option value="control_number">Control Number Yako</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="pay-phone">Namba ya Simu Iliyolipia</label>
+            <input id="pay-phone" type="tel" placeholder="0754XXXXXX" />
+          </div>
+          <div class="field">
+            <label for="pay-ref">Namba ya Muamala / Kumbukumbu</label>
+            <input id="pay-ref" type="text" placeholder="Mfano: PP261205.1234" />
+          </div>
+          <button id="submit-payment-btn" class="btn-primary" type="button">Tuma Uthibitisho wa TZS 500</button>
+        </div>
+
+        <div id="user-payments-history"></div>
+      </section>
+
+      <!-- ADMIN VERIFY TAB -->
+      <section id="tab-admin" class="hidden">
+        <div class="card">
+          <h3 style="margin:0 0 6px;">Thibitisha Malipo (Admin)</h3>
+          <p style="margin:0;font-size:0.84rem;color:var(--muted);">
+            Idhinisha miamala ya TZS 500 ili kuwapa wanachama Join Code ya kuingia.
+          </p>
+        </div>
+        <div id="admin-payments-list"></div>
+      </section>
+    </main>
+
+    <button id="create-topic-fab" class="fab hidden" type="button" title="Anzisha Mada Mpya" aria-label="Anzisha Mada Mpya">+</button>
+
+    <nav class="bottom-nav" aria-label="Urambazaji">
+      <button class="nav-item active" data-tab="topics" type="button">
+        <span>💬</span><span>Majadiliano</span>
+      </button>
+      <button class="nav-item" data-tab="denis-ai" type="button">
+        <span class="denis-ring" style="width:22px;height:22px;"><span class="denis-ring-inner">✦</span></span>
+        <span>Denis AI</span>
+      </button>
+      <button class="nav-item" data-tab="payment" type="button">
+        <span>💳</span><span>Malipo 500</span>
+      </button>
+      <button id="nav-admin-btn" class="nav-item hidden" data-tab="admin" type="button">
+        <span>🛡️</span><span>Thibitisha</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Topic Discussion Overlay -->
+  <section id="topic-chat-overlay" class="chat-overlay hidden">
+    <header class="topbar">
+      <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+        <button id="chat-back-btn" class="icon-btn" type="button" aria-label="Rudi">←</button>
+        <div style="min-width:0;">
+          <h2 id="chat-topic-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Mada</h2>
+          <div id="chat-topic-sub" style="font-size:0.75rem;color:var(--muted);">Picha, Video &amp; Maoni</div>
+        </div>
+      </div>
+      <button id="topic-ask-denis-btn" class="icon-btn" type="button" title="Uliza Denis Chatbot kuhusu mada hii" aria-label="Uliza Denis Chatbot">
+        <span class="denis-ring"><span class="denis-ring-inner">✦</span></span>
+      </button>
+    </header>
+
+    <div id="topic-messages-list" class="chat-messages"></div>
+
+    <div class="composer">
+      <div id="chat-reply-banner" class="composer-banner hidden">
+        <span id="chat-reply-text" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></span>
+        <button id="chat-cancel-reply-btn" class="bubble-action-btn" type="button">✕</button>
+      </div>
+      <div id="chat-media-banner" class="composer-banner hidden" style="background:var(--gold-soft);color:var(--gold-on-container);">
+        <span id="chat-media-label">Faili limeambatishwa</span>
+        <button id="chat-cancel-media-btn" class="bubble-action-btn" type="button">✕</button>
+      </div>
+      <div class="composer-row">
+        <label class="icon-btn" title="Chagua Picha" aria-label="Chagua Picha">
+          🖼️
+          <input id="chat-photo-input" type="file" accept="image/*" class="hidden" />
+        </label>
+        <label class="icon-btn" title="Chagua Video" aria-label="Chagua Video">
+          🎥
+          <input id="chat-video-input" type="file" accept="video/*" class="hidden" />
+        </label>
+        <textarea id="chat-input" class="composer-input" rows="1" placeholder="Andika maoni..."></textarea>
+        <button id="chat-send-btn" class="send-btn" type="button" aria-label="Tuma ujumbe">➤</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Create Topic Modal -->
+  <div id="create-topic-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h3 style="margin:0 0 12px;">Anzisha Mada Mpya</h3>
+      <div class="field">
+        <label for="new-topic-cat">Kipengele</label>
+        <select id="new-topic-cat"></select>
+      </div>
+      <div class="field">
+        <label for="new-topic-title">Kichwa cha Mada</label>
+        <input id="new-topic-title" type="text" maxlength="100" placeholder="Andika kichwa..." />
+      </div>
+      <div class="field">
+        <label for="new-topic-desc">Maelezo Mafupi</label>
+        <textarea id="new-topic-desc" rows="3" maxlength="400" placeholder="Maelezo ya majadiliano..."></textarea>
+      </div>
+      <div id="new-topic-error" class="error-box hidden"></div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;">
+        <button id="cancel-topic-btn" class="btn-secondary" type="button">Ghairi</button>
+        <button id="submit-topic-btn" class="btn-primary" style="width:auto;" type="button">Chapisha Mada</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fullscreen Media Viewer Modal -->
+  <div id="media-viewer-modal" class="modal-backdrop hidden">
+    <div class="media-modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <strong id="media-viewer-sender">Media</strong>
+        <button id="media-viewer-close" class="icon-btn" style="color:#fff;" type="button" aria-label="Funga">✕</button>
+      </div>
+      <div id="media-viewer-body" style="text-align:center;"></div>
+      <p id="media-viewer-caption" style="margin:8px 0 0;font-size:0.86rem;color:#d6e0de;"></p>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="./firebase-config.js" onerror="window.LUDT_FIREBASE_CONFIG=window.LUDT_FIREBASE_CONFIG||null;"></script>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

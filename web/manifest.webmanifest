@@ -1,0 +1,19 @@
+{
+  "name": "Let Us Discuss Together",
+  "short_name": "Let Us Discuss",
+  "description": "Jukwaa la majadiliano ya jamii (TZS 500) na msaidizi wa AI Denis Chatbot kwa Android, iPhone, na Kompyuta.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#FAF8F4",
+  "theme_color": "#0C4F48",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

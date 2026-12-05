@@ -1,0 +1,94 @@
+name: Deploy Web App (iPhone & Browser)
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Generate Web Firebase Config from Secrets
+        env:
+          WEB_FIREBASE_CONFIG: ${{ secrets.WEB_FIREBASE_CONFIG }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+
+          DB_ID = "ai-studio-android-letusdis-d5a3b699-7e00-44ee-95b9-5d0ba72845e4"
+          web_raw = os.environ.get("WEB_FIREBASE_CONFIG", "").strip()
+          gs_raw = os.environ.get("GOOGLE_SERVICES_JSON", "").strip()
+
+          def strip_fences(raw):
+              if raw.startswith("```"):
+                  return "\n".join(l for l in raw.splitlines() if not l.strip().startswith("```")).strip()
+              return raw
+
+          config = {}
+          if web_raw:
+              try:
+                  config = json.loads(strip_fences(web_raw))
+              except Exception as e:
+                  print(f"ERROR: Invalid WEB_FIREBASE_CONFIG JSON: {e}", file=sys.stderr)
+                  sys.exit(1)
+          elif gs_raw:
+              try:
+                  gs = json.loads(strip_fences(gs_raw))
+                  project_info = gs.get("project_info", {})
+                  project_id = project_info.get("project_id", "")
+                  client = (gs.get("client") or [{}])[0]
+                  api_keys = client.get("api_key") or [{}]
+                  api_key = api_keys[0].get("current_key", "")
+                  app_id = client.get("client_info", {}).get("mobilesdk_app_id", "")
+                  config = {
+                      "apiKey": api_key,
+                      "authDomain": f"{project_id}.firebaseapp.com" if project_id else "",
+                      "projectId": project_id,
+                      "storageBucket": project_info.get("storage_bucket", ""),
+                      "messagingSenderId": project_info.get("project_number", ""),
+                      "appId": app_id
+                  }
+              except Exception as e:
+                  print(f"ERROR: Invalid GOOGLE_SERVICES_JSON: {e}", file=sys.stderr)
+                  sys.exit(1)
+          else:
+              print("Warning: Neither WEB_FIREBASE_CONFIG nor GOOGLE_SERVICES_JSON secret is set.")
+
+          config.setdefault("databaseId", DB_ID)
+          with open("web/firebase-config.js", "w", encoding="utf-8") as f:
+              f.write("window.LUDT_FIREBASE_CONFIG = ")
+              json.dump(config, f, indent=2)
+              f.write(";\n")
+          print("Generated web/firebase-config.js for project:", config.get("projectId", "unset"))
+          PY
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Web App Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
