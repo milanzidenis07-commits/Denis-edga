@@ -43,8 +43,28 @@ jobs:
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
-          if [ -n "$GOOGLE_SERVICES_JSON" ] && [ ! -f app/google-services.json ]; then
-            printf '%s\n' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            python3 - <<'PY'
+          import json, os, sys
+          raw = os.environ.get("GOOGLE_SERVICES_JSON", "").strip()
+          if raw.startswith("```"):
+              lines = [l for l in raw.splitlines() if not l.strip().startswith("```")]
+              raw = "\n".join(lines).strip()
+          try:
+              data = json.loads(raw)
+              if not isinstance(data, dict) or "project_info" not in data:
+                  raise ValueError("Missing project_info in google-services.json")
+              with open("app/google-services.json", "w", encoding="utf-8") as f:
+                  json.dump(data, f, indent=2)
+          except Exception as e:
+              summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+              if summary_path:
+                  with open(summary_path, "a", encoding="utf-8") as s:
+                      s.write("### GOOGLE_SERVICES_JSON si sahihi\n")
+                      s.write(f"Secret `GOOGLE_SERVICES_JSON` iliyowekwa si maudhui sahihi ya JSON ({e}). Tafadhali nakili maudhui kamili ya `app/google-services.json` yanayoanza na `{{` na kuishia na `}}`.\n")
+              print(f"ERROR: Invalid GOOGLE_SERVICES_JSON secret: {e}", file=sys.stderr)
+              sys.exit(1)
+          PY
           fi
           if [ ! -f app/google-services.json ]; then
             echo "Warning: app/google-services.json is missing. Add GOOGLE_SERVICES_JSON in GitHub Repository Secrets for Google Sign-In and Firestore."
