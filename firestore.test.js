@@ -322,4 +322,51 @@ test("Admin verifies payment and issues Join Code; user redeems Join Code and un
   await assertFails(
     bobDb.collection("topics").doc("topic_biashara").collection("messages").get()
   );
+
+  // Active Alice can upload a photo/video blob + chunk and post a media message without text
+  await assertSucceeds(
+    aliceDb.collection("media_blobs").doc("med_123456").set({
+      uploaderId: ALICE_UID,
+      topicId: "topic_biashara",
+      groupKey: GROUP_KEY,
+      mediaType: "image",
+      mimeType: "image/jpeg",
+      chunkCount: 1,
+      byteSize: 1024,
+      createdAt: redeemTime,
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("media_blobs").doc("med_123456").collection("chunks").doc("chunk_0").set({
+      index: 0,
+      uploaderId: ALICE_UID,
+      groupKey: GROUP_KEY,
+      dataBase64: "AQIDBA==",
+      createdAt: redeemTime,
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("topics").doc("topic_biashara").collection("messages").doc("msg_media").set({
+      topicId: "topic_biashara",
+      senderId: ALICE_UID,
+      senderName: "Alice",
+      text: "",
+      replyToSender: "",
+      replyToSnippet: "",
+      groupKey: GROUP_KEY,
+      likeCount: 0,
+      mediaType: "image",
+      mediaId: "med_123456",
+      mediaMimeType: "image/jpeg",
+      mediaThumbnailBase64: "AQID",
+      mediaDurationMs: 0,
+      mediaChunkCount: 1,
+      createdAt: redeemTime,
+      updatedAt: redeemTime,
+    })
+  );
+
+  // Unpaid Bob cannot read Alice's media blob or chunks
+  await assertFails(bobDb.collection("media_blobs").doc("med_123456").get());
+  await assertFails(bobDb.collection("media_blobs").doc("med_123456").collection("chunks").get());
 });

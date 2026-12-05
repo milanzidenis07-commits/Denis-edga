@@ -198,6 +198,7 @@ private fun AuthenticatedShell(
     val selectedCategory by viewModel.selectedCategory.collectAsStateWithLifecycle()
     val statusBanner by viewModel.statusBanner.collectAsStateWithLifecycle()
     val isSubmitting by viewModel.isSubmitting.collectAsStateWithLifecycle()
+    val isSendingMessage by viewModel.isSendingMessage.collectAsStateWithLifecycle()
 
     var currentTab by remember { mutableStateOf(MainTab.TOPICS) }
     var showBlueprint by remember { mutableStateOf(false) }
@@ -236,9 +237,22 @@ private fun AuthenticatedShell(
             topic = activeTopic,
             currentUserId = viewModel.currentUserId,
             messagesState = messagesState,
+            isSendingMessage = isSendingMessage,
             onBack = { viewModel.openTopic(null) },
-            onSendMessage = { text, rSender, rSnippet, onSent ->
-                viewModel.sendMessage(activeTopic.id, text, rSender, rSnippet, onSent)
+            onSendMessage = { text, rSender, rSnippet, mediaUri, isVideo, onSent ->
+                viewModel.sendMessage(
+                    context = context,
+                    topicId = activeTopic.id,
+                    text = text,
+                    replyToSender = rSender,
+                    replyToSnippet = rSnippet,
+                    attachedMediaUri = mediaUri,
+                    attachedIsVideo = isVideo,
+                    onSent = onSent
+                )
+            },
+            onLoadMediaFile = { mediaId, mimeType ->
+                viewModel.loadMediaFile(context, mediaId, mimeType)
             },
             onLikeMessage = { msgId ->
                 viewModel.likeMessage(activeTopic.id, msgId)

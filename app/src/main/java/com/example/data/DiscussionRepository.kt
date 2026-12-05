@@ -1,6 +1,7 @@
 package com.example.data
 
 import android.content.Context
+import android.util.Base64
 import com.example.BuildConfig
 import com.example.R
 import com.google.firebase.Firebase
@@ -12,12 +13,16 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileOutputStream
 import java.util.UUID
 import kotlin.math.abs
 
@@ -633,10 +638,12 @@ class DiscussionRepository(
         text: String,
         replyToSender: String,
         replyToSnippet: String,
-        groupKey: String
-    ): Result<Unit> {
+        groupKey: String,
+        preparedMedia: PreparedMedia? = null
+    ): Result<String> {
         val cleanText = text.trim()
-        require(cleanText.isNotEmpty() && cleanText.length <= 1000) { "Ujumbe uwe na herufi 1 hadi 1000." }
+        require(cleanText.length <= 1000) { "Ujumbe usizidi herufi 1000." }
+        require(cleanText.isNotEmpty() || preparedMedia != null) { "Andika ujumbe au ambatanisha picha/video." }
         require(groupKey.length >= 12) { "Access key haipo. Hakikisha malipo ya TZS 500 yamethibitishwa." }
 
         val topicRef = db.collection("topics").document(topicId)
@@ -647,7 +654,70 @@ class DiscussionRepository(
             val cleanSender = senderName.trim().ifEmpty { "Mwanachama" }.take(60)
             val cleanReplySender = replyToSender.trim().take(60)
             val cleanReplySnippet = replyToSnippet.trim().take(120)
-            val preview = "$cleanSender: ${cleanText.take(90)}".take(140)
+
+            var uploadedMediaId = ""
+            var mediaType = "none"
+            var mediaMime = ""
+            var mediaThumb = ""
+            var mediaDuration = 0L
+            var mediaChunksCount = 0
+
+            if (preparedMedia != null) {
+                val chunks = MediaTransferHelper.chunkBytes(preparedMedia.bytes)
+                require(chunks.size in 1..MediaTransferHelper.MAX_CHUNKS) {
+                    "Faili ni kubwa sana kutumwa. Tafadhali chagua picha au video fupi zaidi."
+                }
+                uploadedMediaId = "med_" + UUID.randomUUID().toString().replace("-", "").take(16)
+                mediaType = preparedMedia.mediaType
+                mediaMime = preparedMedia.mimeType
+                mediaThumb = preparedMedia.thumbnailBase64
+                mediaDuration = preparedMedia.durationMs
+                mediaChunksCount = chunks.size
+
+                // Create parent media_blobs doc first so chunk security rules' exists() check passes
+                db.collection("media_blobs").document(uploadedMediaId)
+                    .set(
+                        mapOf(
+                            "uploaderId" to uid,
+                            "topicId" to topicId,
+                            "groupKey" to groupKey,
+                            "mediaType" to mediaType,
+                            "mimeType" to mediaMime,
+                            "chunkCount" to mediaChunksCount,
+                            "byteSize" to preparedMedia.bytes.size,
+                            "createdAt" to FieldValue.serverTimestamp()
+                        )
+                    )
+                    .await()
+
+                chunks.chunked(8).forEachIndexed { batchIdx, group ->
+                    val chunkBatch = db.batch()
+                    group.forEachIndexed { localIdx, base64 ->
+                        val index = batchIdx * 8 + localIdx
+                        val chunkRef = db.collection("media_blobs").document(uploadedMediaId)
+                            .collection("chunks").document("chunk_$index")
+                        chunkBatch.set(
+                            chunkRef,
+                            mapOf(
+                                "index" to index,
+                                "uploaderId" to uid,
+                                "groupKey" to groupKey,
+                                "dataBase64" to base64,
+                                "createdAt" to FieldValue.serverTimestamp()
+                            )
+                        )
+                    }
+                    chunkBatch.commit().await()
+                }
+            }
+
+            val mediaLabel = when (mediaType) {
+                "image" -> "[Picha]"
+                "video" -> "[Video]"
+                else -> ""
+            }
+            val bodySummary = listOf(mediaLabel, cleanText).filter { it.isNotBlank() }.joinToString(" ")
+            val preview = "$cleanSender: ${bodySummary.take(90)}".take(140)
 
             val batch = db.batch()
             batch.set(
@@ -661,6 +731,12 @@ class DiscussionRepository(
                     "replyToSnippet" to cleanReplySnippet,
                     "groupKey" to groupKey,
                     "likeCount" to 0L,
+                    "mediaType" to mediaType,
+                    "mediaId" to uploadedMediaId,
+                    "mediaMimeType" to mediaMime,
+                    "mediaThumbnailBase64" to mediaThumb,
+                    "mediaDurationMs" to mediaDuration,
+                    "mediaChunkCount" to mediaChunksCount,
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
@@ -674,11 +750,65 @@ class DiscussionRepository(
                 )
             )
             batch.commit().await()
-            Result.success(Unit)
+            Result.success(uploadedMediaId)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.CREATE, msgRef.path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun fetchMediaFile(
+        context: Context,
+        mediaId: String,
+        mimeType: String,
+        groupKey: String,
+        isAdmin: Boolean
+    ): Result<File> {
+        val path = "media_blobs/$mediaId/chunks"
+        return try {
+            requireUserId()
+            require(mediaId.isNotBlank()) { "Media haipatikani." }
+            MediaTransferHelper.getExistingCachedFile(context, mediaId, mimeType)?.let { cached ->
+                return Result.success(cached)
+            }
+
+            val chunksRef = db.collection("media_blobs").document(mediaId).collection("chunks")
+            val query = if (isAdmin) chunksRef else chunksRef.whereEqualTo("groupKey", groupKey)
+            val snapshot = query.get().await()
+            if (snapshot.isEmpty) {
+                throw IllegalStateException("Faili la picha au video halikupatikana.")
+            }
+
+            val orderedChunks = snapshot.documents
+                .sortedBy { (it.getLong("index") ?: 0L).toInt() }
+                .map { doc -> doc.getString("dataBase64").orEmpty() }
+                .filter { it.isNotEmpty() }
+
+            if (orderedChunks.isEmpty()) {
+                throw IllegalStateException("Maudhui ya faili hayajakamilika.")
+            }
+
+            val targetFile = MediaTransferHelper.getCacheFile(context, mediaId, mimeType)
+            withContext(Dispatchers.IO) {
+                val tempFile = File(targetFile.parentFile, "${targetFile.name}.tmp")
+                FileOutputStream(tempFile).use { fos ->
+                    for (chunk in orderedChunks) {
+                        fos.write(Base64.decode(chunk, Base64.DEFAULT))
+                    }
+                }
+                if (targetFile.exists()) targetFile.delete()
+                if (!tempFile.renameTo(targetFile)) {
+                    tempFile.copyTo(targetFile, overwrite = true)
+                    tempFile.delete()
+                }
+            }
+            Result.success(targetFile)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.LIST, path)
             Result.failure(e)
         }
     }

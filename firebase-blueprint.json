@@ -122,6 +122,12 @@
         "replyToSnippet": { "type": "string", "description": "Quoted message snippet" },
         "groupKey": { "type": "string", "description": "Group access key matching active membership" },
         "likeCount": { "type": "integer", "description": "Number of likes" },
+        "mediaType": { "type": "string", "enum": ["none", "image", "video"], "description": "Optional attached media type" },
+        "mediaId": { "type": "string", "description": "ID in media_blobs collection" },
+        "mediaMimeType": { "type": "string", "description": "MIME type of attached media" },
+        "mediaThumbnailBase64": { "type": "string", "description": "Compact JPEG thumbnail preview" },
+        "mediaDurationMs": { "type": "integer", "description": "Video duration in milliseconds" },
+        "mediaChunkCount": { "type": "integer", "description": "Number of media chunks stored" },
         "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create" },
         "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
       },
@@ -158,6 +164,35 @@
         "merchantName",
         "updatedAt"
       ]
+    },
+    "MediaBlob": {
+      "title": "MediaBlob",
+      "description": "Metadata for a shared photo or compressed video inside a discussion topic.",
+      "type": "object",
+      "properties": {
+        "uploaderId": { "type": "string" },
+        "topicId": { "type": "string" },
+        "groupKey": { "type": "string" },
+        "mediaType": { "type": "string", "enum": ["image", "video"] },
+        "mimeType": { "type": "string" },
+        "chunkCount": { "type": "integer" },
+        "byteSize": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uploaderId", "topicId", "groupKey", "mediaType", "mimeType", "chunkCount", "byteSize", "createdAt"]
+    },
+    "MediaChunk": {
+      "title": "MediaChunk",
+      "description": "Base64 chunk of an uploaded photo or video.",
+      "type": "object",
+      "properties": {
+        "index": { "type": "integer" },
+        "uploaderId": { "type": "string" },
+        "groupKey": { "type": "string" },
+        "dataBase64": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["index", "uploaderId", "groupKey", "dataBase64", "createdAt"]
     }
   },
   "firestore": {
@@ -175,7 +210,15 @@
     },
     "/topics/{topicId}/messages/{messageId}": {
       "schema": { "$ref": "#/entities/DiscussionMessage" },
-      "description": "Messages inside each discussion topic"
+      "description": "Messages and media posts inside each discussion topic"
+    },
+    "/media_blobs/{mediaId}": {
+      "schema": { "$ref": "#/entities/MediaBlob" },
+      "description": "Shared photo and video metadata"
+    },
+    "/media_blobs/{mediaId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/MediaChunk" },
+      "description": "Shared photo and video binary chunks"
     },
     "/app_settings/{settingId}": {
       "schema": { "$ref": "#/entities/AppSetting" },

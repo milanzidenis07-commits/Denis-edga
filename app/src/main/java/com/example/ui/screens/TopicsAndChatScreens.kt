@@ -1,6 +1,12 @@
 package com.example.ui.screens
 
+import android.graphics.Bitmap
+import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -31,8 +38,11 @@ import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.ThumbUp
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -61,12 +71,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.example.data.DiscussionMessage
 import com.example.data.DiscussionTopic
+import com.example.data.MediaTransferHelper
 import com.example.data.Membership
 import com.example.data.TopicCategories
 import com.example.data.UiState
@@ -74,6 +88,7 @@ import com.example.ui.theme.EmeraldDeep
 import com.example.ui.theme.GoldBright
 import com.example.ui.theme.VerifiedGreen
 import com.google.firebase.Timestamp
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -437,16 +452,71 @@ fun TopicChatScreen(
     topic: DiscussionTopic,
     currentUserId: String,
     messagesState: UiState<List<DiscussionMessage>>,
+    isSendingMessage: Boolean,
     onBack: () -> Unit,
-    onSendMessage: (text: String, replyToSender: String, replyToSnippet: String, onSent: () -> Unit) -> Unit,
+    onSendMessage: (
+        text: String,
+        replyToSender: String,
+        replyToSnippet: String,
+        mediaUri: Uri?,
+        isVideo: Boolean,
+        onSent: () -> Unit
+    ) -> Unit,
+    onLoadMediaFile: suspend (mediaId: String, mimeType: String) -> Result<File>,
     onLikeMessage: (messageId: String) -> Unit
 ) {
     BackHandler(onBack = onBack)
 
     var inputText by remember { mutableStateOf("") }
     var replyingTo by remember { mutableStateOf<DiscussionMessage?>(null) }
-    val listState = rememberLazyListState()
+    var attachedMediaUri by remember { mutableStateOf<Uri?>(null) }
+    var attachedIsVideo by remember { mutableStateOf(false) }
 
+    var viewerMessage by remember { mutableStateOf<DiscussionMessage?>(null) }
+    var viewerFile by remember { mutableStateOf<File?>(null) }
+    var viewerLoading by remember { mutableStateOf(false) }
+    var viewerError by remember { mutableStateOf<String?>(null) }
+
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            attachedMediaUri = uri
+            attachedIsVideo = false
+        }
+    }
+
+    val videoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            attachedMediaUri = uri
+            attachedIsVideo = true
+        }
+    }
+
+    LaunchedEffect(viewerMessage?.id) {
+        val target = viewerMessage
+        if (target == null) {
+            viewerFile = null
+            viewerLoading = false
+            viewerError = null
+        } else {
+            viewerFile = null
+            viewerError = null
+            viewerLoading = true
+            onLoadMediaFile(target.mediaId, target.mediaMimeType)
+                .onSuccess { file ->
+                    viewerFile = file
+                }
+                .onFailure { err ->
+                    viewerError = err.localizedMessage ?: "Imeshindikana kupakia faili."
+                }
+            viewerLoading = false
+        }
+    }
+
+    val listState = rememberLazyListState()
     val messages = (messagesState as? UiState.Success)?.data.orEmpty()
     LaunchedEffect(messages.size) {
         if (messages.isNotEmpty()) {
@@ -466,7 +536,7 @@ fun TopicChatScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "${topic.category} • Majadiliano ya Group",
+                            text = "${topic.category} • Picha, Video & Maoni",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -497,8 +567,16 @@ fun TopicChatScreen(
                     .navigationBarsPadding()
                     .imePadding()
             ) {
-                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
                     if (replyingTo != null) {
+                        val replyTarget = replyingTo!!
+                        val snippet = replyTarget.text.ifBlank {
+                            when (replyTarget.mediaType) {
+                                "image" -> "[Picha]"
+                                "video" -> "[Video]"
+                                else -> "Ujumbe"
+                            }
+                        }
                         Surface(
                             shape = MaterialTheme.shapes.small,
                             color = MaterialTheme.colorScheme.primaryContainer,
@@ -512,12 +590,12 @@ fun TopicChatScreen(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Unamjibu ${replyingTo!!.senderName}",
+                                        text = "Unatoa maoni kwa ${replyTarget.senderName}",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold
                                     )
                                     Text(
-                                        text = replyingTo!!.text,
+                                        text = snippet,
                                         style = MaterialTheme.typography.bodySmall,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -525,7 +603,7 @@ fun TopicChatScreen(
                                 }
                                 IconButton(
                                     onClick = { replyingTo = null },
-                                    modifier = Modifier.size(28.dp)
+                                    modifier = Modifier.size(32.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Close,
@@ -537,47 +615,176 @@ fun TopicChatScreen(
                         }
                     }
 
+                    if (attachedMediaUri != null) {
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                if (attachedIsVideo) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(EmeraldDeep),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Videocam,
+                                            contentDescription = "Video iliyochaguliwa",
+                                            tint = Color.White
+                                        )
+                                    }
+                                } else {
+                                    AsyncImage(
+                                        model = attachedMediaUri,
+                                        contentDescription = "Picha iliyochaguliwa",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = if (attachedIsVideo) "Video ipo tayari kutumwa" else "Picha ipo tayari kutumwa",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                    Text(
+                                        text = "Andika maelezo au maoni yako hapa chini (hiari)",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { if (!isSendingMessage) attachedMediaUri = null },
+                                    enabled = !isSendingMessage,
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = "Ondoa picha au video",
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
+                        IconButton(
+                            onClick = {
+                                photoPickerLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            },
+                            enabled = !isSendingMessage,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("pick_photo_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Image,
+                                contentDescription = "Chagua Picha",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                videoPickerLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
+                                )
+                            },
+                            enabled = !isSendingMessage,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("pick_video_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Videocam,
+                                contentDescription = "Chagua Video",
+                                tint = MaterialTheme.colorScheme.secondary
+                            )
+                        }
                         OutlinedTextField(
                             value = inputText,
                             onValueChange = { inputText = it },
-                            placeholder = { Text("Andika mchango wako...") },
+                            placeholder = {
+                                Text(
+                                    if (attachedMediaUri != null) "Maoni yako..." else "Andika maoni..."
+                                )
+                            },
+                            enabled = !isSendingMessage,
                             maxLines = 4,
                             shape = RoundedCornerShape(24.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("message_input")
                         )
+                        val canSend = !isSendingMessage && (inputText.isNotBlank() || attachedMediaUri != null)
                         IconButton(
                             onClick = {
                                 val trimmed = inputText.trim()
-                                if (trimmed.isNotEmpty()) {
+                                if (trimmed.isNotEmpty() || attachedMediaUri != null) {
                                     val rSender = replyingTo?.senderName ?: ""
-                                    val rSnippet = replyingTo?.text?.take(100) ?: ""
-                                    onSendMessage(trimmed, rSender, rSnippet) {
+                                    val rSnippet = replyingTo?.let { target ->
+                                        target.text.ifBlank {
+                                            when (target.mediaType) {
+                                                "image" -> "[Picha]"
+                                                "video" -> "[Video]"
+                                                else -> ""
+                                            }
+                                        }.take(100)
+                                    } ?: ""
+                                    onSendMessage(
+                                        trimmed,
+                                        rSender,
+                                        rSnippet,
+                                        attachedMediaUri,
+                                        attachedIsVideo
+                                    ) {
                                         inputText = ""
                                         replyingTo = null
+                                        attachedMediaUri = null
+                                        attachedIsVideo = false
                                     }
                                 }
                             },
-                            enabled = inputText.isNotBlank(),
+                            enabled = canSend,
                             modifier = Modifier
                                 .size(48.dp)
                                 .clip(CircleShape)
                                 .background(
-                                    if (inputText.isNotBlank()) MaterialTheme.colorScheme.primary
+                                    if (canSend || isSendingMessage) MaterialTheme.colorScheme.primary
                                     else MaterialTheme.colorScheme.surfaceVariant
                                 )
                                 .testTag("send_message_button")
                         ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.Send,
-                                contentDescription = "Tuma Ujumbe",
-                                tint = if (inputText.isNotBlank()) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            if (isSendingMessage) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    color = Color.White,
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.Send,
+                                    contentDescription = "Tuma",
+                                    tint = if (canSend) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
@@ -618,7 +825,7 @@ fun TopicChatScreen(
                                 style = MaterialTheme.typography.titleSmall
                             )
                             Text(
-                                text = topic.description,
+                                text = "Unaweza kushare picha, video fupi na maoni yako.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -648,13 +855,41 @@ fun TopicChatScreen(
                                     message = msg,
                                     isMine = msg.senderId == currentUserId,
                                     onReply = { replyingTo = msg },
-                                    onLike = { onLikeMessage(msg.id) }
+                                    onLike = { onLikeMessage(msg.id) },
+                                    onOpenMedia = { viewerMessage = msg }
                                 )
                             }
                         }
                     }
                 }
             }
+        }
+    }
+
+    val activeViewer = viewerMessage
+    if (activeViewer != null) {
+        val fallbackBmp = remember(activeViewer.mediaThumbnailBase64) {
+            MediaTransferHelper.decodeBase64ToBitmap(activeViewer.mediaThumbnailBase64)
+        }
+        if (activeViewer.mediaType == "video") {
+            FullScreenVideoPlayerDialog(
+                senderName = activeViewer.senderName,
+                caption = activeViewer.text,
+                videoFile = viewerFile,
+                isLoading = viewerLoading,
+                errorMessage = viewerError,
+                onDismiss = { viewerMessage = null }
+            )
+        } else {
+            FullScreenImageViewerDialog(
+                senderName = activeViewer.senderName,
+                caption = activeViewer.text,
+                imageFile = viewerFile,
+                fallbackBitmap = fallbackBmp,
+                isLoading = viewerLoading,
+                errorMessage = viewerError,
+                onDismiss = { viewerMessage = null }
+            )
         }
     }
 }
@@ -664,11 +899,16 @@ private fun MessageBubble(
     message: DiscussionMessage,
     isMine: Boolean,
     onReply: () -> Unit,
-    onLike: () -> Unit
+    onLike: () -> Unit,
+    onOpenMedia: () -> Unit
 ) {
     val containerColor = if (isMine) EmeraldDeep else MaterialTheme.colorScheme.surface
     val contentColor = if (isMine) Color.White else MaterialTheme.colorScheme.onSurface
     val subColor = if (isMine) Color.White.copy(alpha = 0.78f) else MaterialTheme.colorScheme.onSurfaceVariant
+    val thumbBitmap: Bitmap? = remember(message.mediaThumbnailBase64) {
+        MediaTransferHelper.decodeBase64ToBitmap(message.mediaThumbnailBase64)
+    }
+    val hasMedia = message.mediaType == "image" || message.mediaType == "video"
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -683,7 +923,7 @@ private fun MessageBubble(
             ),
             colors = CardDefaults.cardColors(containerColor = containerColor),
             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-            modifier = Modifier.widthIn(max = 310.dp)
+            modifier = Modifier.widthIn(max = 320.dp)
         ) {
             Column(
                 modifier = Modifier.padding(12.dp),
@@ -731,11 +971,90 @@ private fun MessageBubble(
                     }
                 }
 
-                Text(
-                    text = message.text,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = contentColor
-                )
+                if (hasMedia) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 150.dp, max = 230.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color.Black.copy(alpha = 0.25f))
+                            .clickable(onClick = onOpenMedia)
+                            .testTag("media_preview_${message.id}"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (thumbBitmap != null) {
+                            Image(
+                                bitmap = thumbBitmap.asImageBitmap(),
+                                contentDescription = if (message.mediaType == "video") "Bonyeza kucheza video" else "Bonyeza kutazama picha",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Icon(
+                                imageVector = if (message.mediaType == "video") Icons.Rounded.Videocam else Icons.Rounded.Image,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(40.dp)
+                            )
+                        }
+
+                        if (message.mediaType == "video") {
+                            Box(
+                                modifier = Modifier
+                                    .size(54.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.Black.copy(alpha = 0.65f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.PlayArrow,
+                                    contentDescription = "Cheza Video",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(32.dp)
+                                )
+                            }
+                            if (message.mediaDurationMs > 0L) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = Color.Black.copy(alpha = 0.7f),
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(8.dp)
+                                ) {
+                                    Text(
+                                        text = formatDuration(message.mediaDurationMs),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color.White,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                        } else {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = Color.Black.copy(alpha = 0.55f),
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(8.dp)
+                            ) {
+                                Text(
+                                    text = "Fungua Picha",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (message.text.isNotBlank()) {
+                    Text(
+                        text = message.text,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = contentColor
+                    )
+                }
 
                 Row(
                     horizontalArrangement = Arrangement.End,
@@ -756,34 +1075,46 @@ private fun MessageBubble(
                             tint = if (message.likeCount > 0) GoldBright else subColor,
                             modifier = Modifier.size(14.dp)
                         )
-                        if (message.likeCount > 0) {
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "${message.likeCount}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = contentColor
-                            )
-                        }
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = if (message.likeCount > 0) "${message.likeCount}" else "Penda",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = contentColor
+                        )
                     }
-                    Spacer(modifier = Modifier.width(4.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
                             .clickable(onClick = onReply)
                             .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .testTag("reply_message_button")
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.Reply,
-                            contentDescription = "Jibu",
+                            contentDescription = "Toa Maoni",
                             tint = subColor,
                             modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Maoni",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = subColor
                         )
                     }
                 }
             }
         }
     }
+}
+
+private fun formatDuration(ms: Long): String {
+    val totalSec = (ms / 1000L).coerceAtLeast(0L)
+    val mins = totalSec / 60L
+    val secs = totalSec % 60L
+    return String.format(Locale.getDefault(), "%d:%02d", mins, secs)
 }
 
 private fun formatTime(ts: Timestamp?): String {

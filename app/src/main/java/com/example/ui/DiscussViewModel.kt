@@ -1,17 +1,22 @@
 package com.example.ui
 
+import android.content.Context
+import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.DiscussionMessage
 import com.example.data.DiscussionRepository
 import com.example.data.DiscussionTopic
+import com.example.data.MediaTransferHelper
 import com.example.data.Membership
 import com.example.data.PaymentChannel
 import com.example.data.PaymentRequest
+import com.example.data.PreparedMedia
 import com.example.data.UiState
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -24,6 +29,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DiscussViewModel(
@@ -45,6 +52,9 @@ class DiscussViewModel(
 
     private val _isSubmitting = MutableStateFlow(false)
     val isSubmitting: StateFlow<Boolean> = _isSubmitting.asStateFlow()
+
+    private val _isSendingMessage = MutableStateFlow(false)
+    val isSendingMessage: StateFlow<Boolean> = _isSendingMessage.asStateFlow()
 
     val fallbackControlNumber: String = repository.generateControlNumber(currentUserId)
 
@@ -313,12 +323,16 @@ class DiscussViewModel(
     }
 
     fun sendMessage(
+        context: Context,
         topicId: String,
         text: String,
         replyToSender: String = "",
         replyToSnippet: String = "",
+        attachedMediaUri: Uri? = null,
+        attachedIsVideo: Boolean = false,
         onSent: () -> Unit
     ) {
+        if (_isSendingMessage.value) return
         val mem = (membershipState.value as? UiState.Success)?.data
         val groupKey = mem?.groupKey ?: ""
         if (groupKey.length < 12) {
@@ -326,7 +340,16 @@ class DiscussViewModel(
             return
         }
         viewModelScope.launch {
+            _isSendingMessage.value = true
             try {
+                val preparedMedia: PreparedMedia? = if (attachedMediaUri != null) {
+                    if (attachedIsVideo) {
+                        MediaTransferHelper.prepareVideoFromUri(context, attachedMediaUri)
+                    } else {
+                        MediaTransferHelper.prepareImageFromUri(context, attachedMediaUri)
+                    }
+                } else null
+
                 repository.sendMessage(
                     topicId = topicId,
                     userId = currentUserId,
@@ -334,8 +357,21 @@ class DiscussViewModel(
                     text = text,
                     replyToSender = replyToSender,
                     replyToSnippet = replyToSnippet,
-                    groupKey = groupKey
-                ).onSuccess {
+                    groupKey = groupKey,
+                    preparedMedia = preparedMedia
+                ).onSuccess { uploadedMediaId ->
+                    if (preparedMedia != null && uploadedMediaId.isNotBlank()) {
+                        withContext(Dispatchers.IO) {
+                            runCatching {
+                                val cacheFile = MediaTransferHelper.getCacheFile(
+                                    context.applicationContext,
+                                    uploadedMediaId,
+                                    preparedMedia.mimeType
+                                )
+                                cacheFile.writeBytes(preparedMedia.bytes)
+                            }
+                        }
+                    }
                     onSent()
                 }.onFailure { err ->
                     _statusBanner.value = err.localizedMessage ?: "Imeshindikana kutuma ujumbe."
@@ -343,9 +379,23 @@ class DiscussViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _statusBanner.value = e.localizedMessage ?: "Hitilafu ya kutuma ujumbe."
+                _statusBanner.value = e.localizedMessage ?: "Hitilafu ya kutuma picha au video."
+            } finally {
+                _isSendingMessage.value = false
             }
         }
+    }
+
+    suspend fun loadMediaFile(context: Context, mediaId: String, mimeType: String): Result<File> {
+        val mem = (membershipState.value as? UiState.Success)?.data
+        val groupKey = mem?.groupKey ?: ""
+        return repository.fetchMediaFile(
+            context = context.applicationContext,
+            mediaId = mediaId,
+            mimeType = mimeType,
+            groupKey = groupKey,
+            isAdmin = isAdmin
+        )
     }
 
     fun likeMessage(topicId: String, messageId: String) {

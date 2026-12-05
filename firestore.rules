@@ -81,11 +81,43 @@ service cloud.firestore {
       return data.topicId is string && data.topicId.size() >= 1 && data.topicId.size() <= 128 &&
              data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
              data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60 &&
-             data.text is string && data.text.size() >= 1 && data.text.size() <= 1000 &&
+             data.text is string && data.text.size() <= 1000 &&
+             (
+               data.text.size() >= 1 ||
+               (
+                 'mediaType' in data && data.mediaType in ['image', 'video'] &&
+                 'mediaId' in data && data.mediaId is string && data.mediaId.size() >= 6 &&
+                 'mediaChunkCount' in data && data.mediaChunkCount is int &&
+                 data.mediaChunkCount >= 1 && data.mediaChunkCount <= 32
+               )
+             ) &&
              data.replyToSender is string && data.replyToSender.size() <= 60 &&
              data.replyToSnippet is string && data.replyToSnippet.size() <= 120 &&
              data.groupKey is string && data.groupKey.size() >= 12 && data.groupKey.size() <= 64 &&
-             data.likeCount is int && data.likeCount >= 0;
+             data.likeCount is int && data.likeCount >= 0 &&
+             (!('mediaType' in data) || data.mediaType in ['none', 'image', 'video']) &&
+             (!('mediaId' in data) || (data.mediaId is string && data.mediaId.size() <= 128)) &&
+             (!('mediaMimeType' in data) || (data.mediaMimeType is string && data.mediaMimeType.size() <= 64)) &&
+             (!('mediaThumbnailBase64' in data) || (data.mediaThumbnailBase64 is string && data.mediaThumbnailBase64.size() <= 90000)) &&
+             (!('mediaDurationMs' in data) || (data.mediaDurationMs is int && data.mediaDurationMs >= 0 && data.mediaDurationMs <= 600000)) &&
+             (!('mediaChunkCount' in data) || (data.mediaChunkCount is int && data.mediaChunkCount >= 0 && data.mediaChunkCount <= 32));
+    }
+
+    function isValidMediaBlob(data) {
+      return data.uploaderId is string && data.uploaderId.size() >= 1 && data.uploaderId.size() <= 128 &&
+             data.topicId is string && data.topicId.size() >= 1 && data.topicId.size() <= 128 &&
+             data.groupKey is string && data.groupKey.size() >= 12 && data.groupKey.size() <= 64 &&
+             data.mediaType in ['image', 'video'] &&
+             data.mimeType is string && data.mimeType.size() >= 5 && data.mimeType.size() <= 64 &&
+             data.chunkCount is int && data.chunkCount >= 1 && data.chunkCount <= 32 &&
+             data.byteSize is int && data.byteSize >= 1 && data.byteSize <= 10500000;
+    }
+
+    function isValidMediaChunk(data) {
+      return data.index is int && data.index >= 0 && data.index < 32 &&
+             data.uploaderId is string && data.uploaderId.size() >= 1 && data.uploaderId.size() <= 128 &&
+             data.groupKey is string && data.groupKey.size() >= 12 && data.groupKey.size() <= 64 &&
+             data.dataBase64 is string && data.dataBase64.size() >= 1 && data.dataBase64.size() <= 480000;
     }
 
     function isValidAppSetting(data) {
@@ -249,7 +281,7 @@ service cloud.firestore {
                            )
                          ) &&
                          incoming().keys().hasAll(['topicId', 'senderId', 'senderName', 'text', 'replyToSender', 'replyToSnippet', 'groupKey', 'likeCount', 'createdAt', 'updatedAt']) &&
-                         incoming().keys().hasOnly(['topicId', 'senderId', 'senderName', 'text', 'replyToSender', 'replyToSnippet', 'groupKey', 'likeCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['topicId', 'senderId', 'senderName', 'text', 'replyToSender', 'replyToSnippet', 'groupKey', 'likeCount', 'createdAt', 'updatedAt', 'mediaType', 'mediaId', 'mediaMimeType', 'mediaThumbnailBase64', 'mediaDurationMs', 'mediaChunkCount']) &&
                          incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
                          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
 
@@ -277,6 +309,60 @@ service cloud.firestore {
 
         allow delete: if isSignedIn() && isValidId(topicId) && isValidId(messageId) &&
                          (isAdminEmail() || existing().senderId == request.auth.uid);
+      }
+    }
+
+    // --- SHARED MEDIA BLOBS & CHUNKS ---
+    match /media_blobs/{mediaId} {
+      allow get: if isSignedIn() && isValidId(mediaId) &&
+                    (isAdminEmail() || (isPaidMember() && existing().groupKey == get(/databases/$(database)/documents/memberships/$(request.auth.uid)).data.groupKey));
+
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(mediaId) &&
+                       isValidMediaBlob(incoming()) &&
+                       incoming().uploaderId == request.auth.uid &&
+                       (
+                         isAdminEmail() ||
+                         (
+                           isPaidMember() &&
+                           incoming().groupKey == get(/databases/$(database)/documents/memberships/$(request.auth.uid)).data.groupKey
+                         )
+                       ) &&
+                       incoming().keys().hasAll(['uploaderId', 'topicId', 'groupKey', 'mediaType', 'mimeType', 'chunkCount', 'byteSize', 'createdAt']) &&
+                       incoming().keys().hasOnly(['uploaderId', 'topicId', 'groupKey', 'mediaType', 'mimeType', 'chunkCount', 'byteSize', 'createdAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(mediaId) && (isAdminEmail() || existing().uploaderId == request.auth.uid);
+
+      match /chunks/{chunkId} {
+        allow get: if isSignedIn() && isValidId(mediaId) && isValidId(chunkId) &&
+                      (isAdminEmail() || (isPaidMember() && existing().groupKey == get(/databases/$(database)/documents/memberships/$(request.auth.uid)).data.groupKey));
+
+        allow list: if isSignedIn() && isValidId(mediaId) &&
+                       (isAdminEmail() || (resource.data.groupKey is string && resource.data.groupKey.size() >= 12));
+
+        allow create: if isSignedIn() &&
+                         isValidId(mediaId) &&
+                         isValidId(chunkId) &&
+                         isValidMediaChunk(incoming()) &&
+                         incoming().uploaderId == request.auth.uid &&
+                         exists(/databases/$(database)/documents/media_blobs/$(mediaId)) &&
+                         (
+                           isAdminEmail() ||
+                           (
+                             isPaidMember() &&
+                             incoming().groupKey == get(/databases/$(database)/documents/memberships/$(request.auth.uid)).data.groupKey
+                           )
+                         ) &&
+                         incoming().keys().hasAll(['index', 'uploaderId', 'groupKey', 'dataBase64', 'createdAt']) &&
+                         incoming().keys().hasOnly(['index', 'uploaderId', 'groupKey', 'dataBase64', 'createdAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(mediaId) && isValidId(chunkId) && (isAdminEmail() || existing().uploaderId == request.auth.uid);
       }
     }
 

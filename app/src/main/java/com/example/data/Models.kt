@@ -130,9 +130,42 @@ data class DiscussionMessage(
     val replyToSnippet: String = "",
     val groupKey: String = "",
     val likeCount: Long = 0L,
+    val mediaType: String = "none",
+    val mediaId: String = "",
+    val mediaMimeType: String = "",
+    val mediaThumbnailBase64: String = "",
+    val mediaDurationMs: Long = 0L,
+    val mediaChunkCount: Int = 0,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
+
+data class PreparedMedia(
+    val mediaType: String,
+    val mimeType: String,
+    val bytes: ByteArray,
+    val thumbnailBase64: String,
+    val durationMs: Long = 0L
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is PreparedMedia) return false
+        return mediaType == other.mediaType &&
+            mimeType == other.mimeType &&
+            bytes.contentEquals(other.bytes) &&
+            thumbnailBase64 == other.thumbnailBase64 &&
+            durationMs == other.durationMs
+    }
+
+    override fun hashCode(): Int {
+        var result = mediaType.hashCode()
+        result = 31 * result + mimeType.hashCode()
+        result = 31 * result + bytes.contentHashCode()
+        result = 31 * result + thumbnailBase64.hashCode()
+        result = 31 * result + durationMs.hashCode()
+        return result
+    }
+}
 
 @Keep
 @IgnoreExtraProperties
