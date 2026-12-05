@@ -31,6 +31,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -234,6 +235,7 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                                 signInJob = onGoogleSignInClicked(
                                     context = activityContext,
                                     credentialManager = credentialManager,
+                                    useOneTapOptionOnly = false,
                                     onStatusChange = { statusText = it },
                                     onAuthSuccess = {
                                         isLoading = false
@@ -244,8 +246,9 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                                         errorMessage = msg
                                     },
                                     scope = scope,
-                                    onAuthCancelled = {
+                                    onAuthCancelled = { cancelMsg ->
                                         isLoading = false
+                                        if (cancelMsg != null) errorMessage = cancelMsg
                                     }
                                 )
                             },
@@ -280,7 +283,45 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                             }
                         }
 
-                        if (isLoading) {
+                        if (!isLoading) {
+                            OutlinedButton(
+                                onClick = {
+                                    signInJob?.cancel()
+                                    errorMessage = null
+                                    statusText = "Inajaribu njia mbadala..."
+                                    isLoading = true
+                                    signInJob = onGoogleSignInClicked(
+                                        context = activityContext,
+                                        credentialManager = credentialManager,
+                                        useOneTapOptionOnly = true,
+                                        onStatusChange = { statusText = it },
+                                        onAuthSuccess = {
+                                            isLoading = false
+                                            onAuthSuccess()
+                                        },
+                                        onAuthError = { msg ->
+                                            isLoading = false
+                                            errorMessage = msg
+                                        },
+                                        scope = scope,
+                                        onAuthCancelled = { cancelMsg ->
+                                            isLoading = false
+                                            if (cancelMsg != null) errorMessage = cancelMsg
+                                        }
+                                    )
+                                },
+                                shape = MaterialTheme.shapes.medium,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("google_alt_sign_in_button")
+                            ) {
+                                Text(
+                                    text = "Tumia Njia Mbadala ya Google",
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
+                        } else {
                             TextButton(
                                 onClick = {
                                     signInJob?.cancel()
