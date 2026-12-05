@@ -236,7 +236,7 @@ object MediaTransferHelper {
         }
     }
 
-    private fun decodeScaledBitmap(context: Context, uri: Uri, maxDim: Int): Bitmap? {
+    fun decodeScaledBitmap(context: Context, uri: Uri, maxDim: Int): Bitmap? {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             val source = ImageDecoder.createSource(context.contentResolver, uri)
             val decoded = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->

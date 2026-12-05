@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.AccountTree
 import androidx.compose.material.icons.rounded.AdminPanelSettings
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -62,13 +63,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.auth.configureAppCheck
 import com.example.auth.signOutUser
 import com.example.data.DiscussionRepository
 import com.example.data.PaymentConstants
 import com.example.data.UiState
+import com.example.ui.DenisChatbotViewModel
 import com.example.ui.DiscussViewModel
 import com.example.ui.screens.AdminVerifyScreen
 import com.example.ui.screens.AuthScreen
+import com.example.ui.screens.DenisAiRingAvatar
+import com.example.ui.screens.DenisChatbotScreen
 import com.example.ui.screens.PaymentBlueprintScreen
 import com.example.ui.screens.PaymentScreen
 import com.example.ui.screens.TopicChatScreen
@@ -87,6 +92,7 @@ private enum class MainTab(
     val icon: ImageVector
 ) {
     TOPICS("Majadiliano", Icons.Rounded.Forum),
+    DENIS_AI("Denis AI", Icons.Rounded.AutoAwesome),
     PAYMENT("Malipo 500", Icons.Rounded.Payments),
     ADMIN("Thibitisha", Icons.Rounded.AdminPanelSettings)
 }
@@ -94,6 +100,7 @@ private enum class MainTab(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        configureAppCheck(this, intent)
         enableEdgeToEdge()
         setContent {
             DiscussTogetherTheme {
@@ -171,8 +178,17 @@ fun AppContent() {
                     }
                 }
             )
+            val aiViewModel: DenisChatbotViewModel = viewModel(
+                key = "denis_ai_$uid",
+                factory = viewModelFactory {
+                    initializer {
+                        DenisChatbotViewModel(userName = displayName)
+                    }
+                }
+            )
             AuthenticatedShell(
                 viewModel = viewModel,
+                aiViewModel = aiViewModel,
                 onSignOutCompleted = { currentUser = Firebase.auth.currentUser }
             )
         }
@@ -183,6 +199,7 @@ fun AppContent() {
 @Composable
 private fun AuthenticatedShell(
     viewModel: DiscussViewModel,
+    aiViewModel: DenisChatbotViewModel,
     onSignOutCompleted: () -> Unit
 ) {
     val context = LocalContext.current
@@ -199,6 +216,8 @@ private fun AuthenticatedShell(
     val statusBanner by viewModel.statusBanner.collectAsStateWithLifecycle()
     val isSubmitting by viewModel.isSubmitting.collectAsStateWithLifecycle()
     val isSendingMessage by viewModel.isSendingMessage.collectAsStateWithLifecycle()
+    val aiMessages by aiViewModel.messages.collectAsStateWithLifecycle()
+    val aiUiState by aiViewModel.uiState.collectAsStateWithLifecycle()
 
     var currentTab by remember { mutableStateOf(MainTab.TOPICS) }
     var showBlueprint by remember { mutableStateOf(false) }
@@ -256,6 +275,14 @@ private fun AuthenticatedShell(
             },
             onLikeMessage = { msgId ->
                 viewModel.likeMessage(activeTopic.id, msgId)
+            },
+            onAskDenisAi = {
+                viewModel.openTopic(null)
+                currentTab = MainTab.DENIS_AI
+                aiViewModel.sendMessage(
+                    context = context,
+                    rawText = "Nisaidie mawazo kuhusu mada hii ya \"${activeTopic.title}\": ${activeTopic.description}"
+                )
             }
         )
         return
@@ -266,8 +293,8 @@ private fun AuthenticatedShell(
     }
 
     val tabs = remember(viewModel.isAdmin) {
-        if (viewModel.isAdmin) listOf(MainTab.TOPICS, MainTab.PAYMENT, MainTab.ADMIN)
-        else listOf(MainTab.TOPICS, MainTab.PAYMENT)
+        if (viewModel.isAdmin) listOf(MainTab.TOPICS, MainTab.DENIS_AI, MainTab.PAYMENT, MainTab.ADMIN)
+        else listOf(MainTab.TOPICS, MainTab.DENIS_AI, MainTab.PAYMENT)
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -311,6 +338,18 @@ private fun AuthenticatedShell(
                     },
                     actions = {
                         IconButton(
+                            onClick = { currentTab = MainTab.DENIS_AI },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("top_denis_ai_button")
+                        ) {
+                            DenisAiRingAvatar(
+                                size = 26.dp,
+                                animated = currentTab == MainTab.DENIS_AI,
+                                contentDescription = "Fungua Denis Chatbot"
+                            )
+                        }
+                        IconButton(
                             onClick = { showBlueprint = true },
                             modifier = Modifier.testTag("top_blueprint_button")
                         ) {
@@ -348,10 +387,17 @@ private fun AuthenticatedShell(
                                 selected = currentTab == tab,
                                 onClick = { currentTab = tab },
                                 icon = {
-                                    Icon(
-                                        imageVector = tab.icon,
-                                        contentDescription = tab.label
-                                    )
+                                    if (tab == MainTab.DENIS_AI) {
+                                        DenisAiRingAvatar(
+                                            size = 24.dp,
+                                            animated = currentTab == tab
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = tab.icon,
+                                            contentDescription = tab.label
+                                        )
+                                    }
                                 },
                                 label = { Text(tab.label) },
                                 modifier = Modifier.testTag("nav_${tab.name.lowercase()}")
@@ -374,10 +420,17 @@ private fun AuthenticatedShell(
                                 selected = currentTab == tab,
                                 onClick = { currentTab = tab },
                                 icon = {
-                                    Icon(
-                                        imageVector = tab.icon,
-                                        contentDescription = tab.label
-                                    )
+                                    if (tab == MainTab.DENIS_AI) {
+                                        DenisAiRingAvatar(
+                                            size = 24.dp,
+                                            animated = currentTab == tab
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = tab.icon,
+                                            contentDescription = tab.label
+                                        )
+                                    }
                                 },
                                 label = { Text(tab.label) },
                                 modifier = Modifier.testTag("rail_${tab.name.lowercase()}")
@@ -398,6 +451,22 @@ private fun AuthenticatedShell(
                             onTopicClick = { viewModel.openTopic(it) },
                             onRequirePayment = { currentTab = MainTab.PAYMENT },
                             onCreateTopic = viewModel::createTopic
+                        )
+                        MainTab.DENIS_AI -> DenisChatbotScreen(
+                            messages = aiMessages,
+                            uiState = aiUiState,
+                            userName = viewModel.currentUserName,
+                            onSendMessage = { text, imageUri ->
+                                aiViewModel.sendMessage(
+                                    context = context,
+                                    rawText = text,
+                                    imageUri = imageUri
+                                )
+                            },
+                            onRetry = aiViewModel::retryLastMessage,
+                            onClearConversation = aiViewModel::clearConversation,
+                            onDismissError = aiViewModel::dismissError,
+                            onCopiedToast = { localToast = it }
                         )
                         MainTab.PAYMENT -> PaymentScreen(
                             membershipState = membershipState,

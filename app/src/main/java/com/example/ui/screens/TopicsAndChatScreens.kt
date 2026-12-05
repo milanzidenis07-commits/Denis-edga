@@ -463,7 +463,8 @@ fun TopicChatScreen(
         onSent: () -> Unit
     ) -> Unit,
     onLoadMediaFile: suspend (mediaId: String, mimeType: String) -> Result<File>,
-    onLikeMessage: (messageId: String) -> Unit
+    onLikeMessage: (messageId: String) -> Unit,
+    onAskDenisAi: (() -> Unit)? = null
 ) {
     BackHandler(onBack = onBack)
 
@@ -551,6 +552,22 @@ fun TopicChatScreen(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = "Rudi kwenye mada"
                         )
+                    }
+                },
+                actions = {
+                    if (onAskDenisAi != null) {
+                        IconButton(
+                            onClick = onAskDenisAi,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("topic_ask_denis_ai_button")
+                        ) {
+                            DenisAiRingAvatar(
+                                size = 26.dp,
+                                animated = false,
+                                contentDescription = "Uliza Denis Chatbot kuhusu mada hii"
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
