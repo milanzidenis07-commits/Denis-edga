@@ -33,8 +33,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,32 +55,24 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import com.example.R
-import com.example.auth.attemptAutoSignIn
+import com.example.auth.findActivity
 import com.example.auth.onGoogleSignInClicked
 import com.example.ui.theme.EmeraldDeep
 import com.example.ui.theme.EmeraldVibrant
 import com.example.ui.theme.GoldBright
+import kotlinx.coroutines.Job
 
 @Composable
 fun AuthScreen(onAuthSuccess: () -> Unit) {
     val context = LocalContext.current
+    val activityContext = remember(context) { context.findActivity() ?: context }
     val scope = rememberCoroutineScope()
-    val credentialManager = remember { CredentialManager.create(context) }
+    val credentialManager = remember(activityContext) { CredentialManager.create(activityContext) }
 
     var isLoading by remember { mutableStateOf(false) }
+    var statusText by remember { mutableStateOf("Inaingia...") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(Unit) {
-        attemptAutoSignIn(
-            context = context,
-            credentialManager = credentialManager,
-            onAuthSuccess = {
-                onAuthSuccess()
-            },
-            onUnauthenticated = {},
-            scope = scope
-        )
-    }
+    var signInJob by remember { mutableStateOf<Job?>(null) }
 
     Box(
         modifier = Modifier
@@ -149,7 +141,7 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                     textAlign = TextAlign.Center
                 )
 
-                Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 Card(
                     shape = MaterialTheme.shapes.large,
@@ -189,7 +181,7 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                     }
                 }
 
-                Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 Card(
                     shape = MaterialTheme.shapes.large,
@@ -203,8 +195,8 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                     ) {
                         AuthFeatureRow(
                             icon = Icons.Rounded.Payments,
-                            title = "Control Number ya Let Us Discuss",
-                            subtitle = "Pata Control Number yako, lipia TZS 500 kupitia mtandao wowote na upokee Join Code kiotomatiki."
+                            title = "Lipa Namba (DENIS MILANZI)",
+                            subtitle = "Lipia TZS 500 kupitia Airtel (327714396) au Tigo (179212374) na upokee Join Code yako."
                         )
                         AuthFeatureRow(
                             icon = Icons.Rounded.LockOpen,
@@ -235,11 +227,14 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
 
                         Button(
                             onClick = {
+                                signInJob?.cancel()
                                 errorMessage = null
+                                statusText = "Inafungua akaunti za Google..."
                                 isLoading = true
-                                onGoogleSignInClicked(
-                                    context = context,
+                                signInJob = onGoogleSignInClicked(
+                                    context = activityContext,
                                     credentialManager = credentialManager,
+                                    onStatusChange = { statusText = it },
                                     onAuthSuccess = {
                                         isLoading = false
                                         onAuthSuccess()
@@ -273,7 +268,7 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
-                                    text = "Inaingia...",
+                                    text = statusText,
                                     style = MaterialTheme.typography.labelLarge
                                 )
                             } else {
@@ -282,6 +277,19 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold
                                 )
+                            }
+                        }
+
+                        if (isLoading) {
+                            TextButton(
+                                onClick = {
+                                    signInJob?.cancel()
+                                    signInJob = null
+                                    isLoading = false
+                                },
+                                modifier = Modifier.align(Alignment.CenterHorizontally)
+                            ) {
+                                Text("Ghairi / Jaribu Tena")
                             }
                         }
                     }

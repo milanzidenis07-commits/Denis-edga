@@ -39,7 +39,7 @@
     },
     "PaymentRequest": {
       "title": "PaymentRequest",
-      "description": "Payment verification submission for 500 TZS via Airtel Lipa Namba 327714396, Tigo Lipa Namba 179212374 (DENIS Daraja), or Control Number.",
+      "description": "Payment verification submission for 500 TZS via Airtel Lipa Namba 327714396, Tigo Lipa Namba 179212374 (DENIS MILANZI), or Control Number.",
       "type": "object",
       "properties": {
         "userId": { "type": "string", "description": "Submitter Firebase UID" },
@@ -52,7 +52,7 @@
           "description": "Payment channel used"
         },
         "lipaOrControlTarget": { "type": "string", "description": "327714396, 179212374, or control number" },
-        "merchantName": { "type": "string", "description": "Recipient merchant name (DENIS Daraja)" },
+        "merchantName": { "type": "string", "description": "Recipient merchant name (DENIS MILANZI)" },
         "transactionRef": { "type": "string", "description": "Mobile money transaction SMS reference" },
         "amountTzs": { "type": "integer", "description": "Fixed 500 TZS contribution" },
         "status": {
@@ -147,7 +147,7 @@
         "feeTzs": { "type": "integer", "description": "Contribution fee (500)" },
         "airtelLipaNumber": { "type": "string", "description": "327714396" },
         "tigoLipaNumber": { "type": "string", "description": "179212374" },
-        "merchantName": { "type": "string", "description": "DENIS Daraja" },
+        "merchantName": { "type": "string", "description": "DENIS MILANZI" },
         "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
       },
       "required": [

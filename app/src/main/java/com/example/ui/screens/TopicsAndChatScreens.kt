@@ -126,7 +126,7 @@ fun TopicsScreen(
                                     color = MaterialTheme.colorScheme.onSecondaryContainer
                                 )
                                 Text(
-                                    text = "Bofya hapa kulipa kwa Control Number au Lipa Namba (327714396 / 179212374) ili kushiriki.",
+                                    text = "Bofya hapa kulipa TZS 500 kwa Lipa Namba (Airtel 327714396 au Tigo 179212374) ili kushiriki.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer
                                 )

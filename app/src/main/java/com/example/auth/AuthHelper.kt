@@ -20,7 +20,9 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.auth
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -29,9 +31,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.withTimeoutOrNull
 
-private tailrec fun Context.findActivity(): Activity? = when (this) {
+tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null
@@ -50,72 +51,30 @@ fun FirebaseAuth.authStateFlow(): Flow<FirebaseUser?> = callbackFlow {
     awaitClose { removeAuthStateListener(listener) }
 }
 
-fun attemptAutoSignIn(
-    context: Context,
-    credentialManager: CredentialManager,
-    onAuthSuccess: () -> Unit,
-    onUnauthenticated: () -> Unit,
-    scope: CoroutineScope
-) {
-    if (Firebase.auth.currentUser != null) {
-        onAuthSuccess()
-        return
-    }
-    val clientId = resolveWebClientId(context)
-    val activity = context.findActivity()
-    if (clientId == null || activity == null) {
-        onUnauthenticated()
-        return
-    }
-    val googleIdOption = GetGoogleIdOption.Builder()
-        .setFilterByAuthorizedAccounts(true)
-        .setServerClientId(clientId)
-        .setAutoSelectEnabled(true)
-        .build()
-    val request = GetCredentialRequest.Builder()
-        .addCredentialOption(googleIdOption)
-        .build()
-    scope.launch {
-        try {
-            val response = withTimeoutOrNull(2500L) {
-                credentialManager.getCredential(activity, request)
-            }
-            val cred = response?.credential
-            if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
-                val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
-                Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
-                onAuthSuccess()
-            } else {
-                onUnauthenticated()
-            }
-        } catch (_: Exception) {
-            onUnauthenticated()
-        }
-    }
-}
-
 fun onGoogleSignInClicked(
     context: Context,
     credentialManager: CredentialManager,
+    onStatusChange: (String) -> Unit = {},
     onAuthSuccess: () -> Unit,
     onAuthError: (String) -> Unit,
     scope: CoroutineScope,
     onAuthCancelled: () -> Unit = {}
-) {
+): Job? {
     val clientId = resolveWebClientId(context)
     if (clientId == null) {
         onAuthError("Usanidi wa Google Sign-In haupatikani (ongeza GOOGLE_SERVICES_JSON kwenye GitHub Secrets).")
-        return
+        return null
     }
     val activity = context.findActivity()
     if (activity == null) {
         onAuthError("Activity context haipatikani kwa kuingia.")
-        return
+        return null
     }
 
-    scope.launch {
+    return scope.launch {
         try {
-            val result = withTimeout(30_000L) {
+            onStatusChange("Inafungua akaunti za Google...")
+            val result = withTimeout(45_000L) {
                 try {
                     val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
                     val primaryRequest = GetCredentialRequest.Builder()
@@ -138,6 +97,7 @@ fun onGoogleSignInClicked(
             }
             val cred = result.credential
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                onStatusChange("Inathibitisha akaunti na Firebase...")
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
                 Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
                 onAuthSuccess()
@@ -146,6 +106,8 @@ fun onGoogleSignInClicked(
             }
         } catch (e: GetCredentialCancellationException) {
             Log.w("Auth", "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
+            onAuthCancelled()
+        } catch (_: CancellationException) {
             onAuthCancelled()
         } catch (e: NoCredentialException) {
             Log.e("Auth", "No Google credential found on device", e)

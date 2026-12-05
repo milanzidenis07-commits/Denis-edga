@@ -10,7 +10,7 @@ object PaymentConstants {
     const val CONTRIBUTION_TZS = 500L
     const val AIRTEL_LIPA_NUMBER = "327714396"
     const val TIGO_LIPA_NUMBER = "179212374"
-    const val MERCHANT_NAME = "DENIS Daraja"
+    const val MERCHANT_NAME = "DENIS MILANZI"
     const val ADMIN_EMAIL = "milanzidenis07@gmail.com"
     const val DEFAULT_GROUP_KEY = "LUDT-VIP500-DAR-2026"
 }
@@ -42,7 +42,7 @@ enum class PaymentChannel(
 
     companion object {
         fun fromWire(raw: String): PaymentChannel =
-            entries.firstOrNull { it.wireValue == raw } ?: CONTROL_NUMBER
+            entries.firstOrNull { it.wireValue == raw } ?: AIRTEL_LIPA
     }
 }
 

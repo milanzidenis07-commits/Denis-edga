@@ -71,7 +71,7 @@ test("Spoofed admin with email_verified=false is rejected", async () => {
       feeTzs: 500,
       airtelLipaNumber: "327714396",
       tigoLipaNumber: "179212374",
-      merchantName: "DENIS Daraja",
+      merchantName: "DENIS MILANZI",
       updatedAt: now,
     })
   );
@@ -150,7 +150,7 @@ test("User initializes unpaid membership, regenerates control number, submits pa
       phoneNumber: "0784112233",
       channel: "airtel_lipa",
       lipaOrControlTarget: "327714396",
-      merchantName: "DENIS Daraja",
+      merchantName: "DENIS MILANZI",
       transactionRef: "PP2612041234",
       amountTzs: 500,
       status: "pending",
@@ -198,7 +198,7 @@ test("Admin verifies payment and issues Join Code; user redeems Join Code and un
       feeTzs: 500,
       airtelLipaNumber: "327714396",
       tigoLipaNumber: "179212374",
-      merchantName: "DENIS Daraja",
+      merchantName: "DENIS MILANZI",
       updatedAt: now,
     })
   );
@@ -209,7 +209,7 @@ test("Admin verifies payment and issues Join Code; user redeems Join Code and un
       description: "Jadili fursa za biashara na mtaji mdogo.",
       category: "Biashara",
       creatorId: ADMIN_UID,
-      creatorName: "DENIS Daraja",
+      creatorName: "DENIS MILANZI",
       visibility: "active",
       messageCount: 0,
       lastMessagePreview: "",
@@ -242,7 +242,7 @@ test("Admin verifies payment and issues Join Code; user redeems Join Code and un
       phoneNumber: "0655112233",
       channel: "control_number",
       lipaOrControlTarget: "99500112233",
-      merchantName: "DENIS Daraja",
+      merchantName: "DENIS MILANZI",
       transactionRef: "CN998877",
       amountTzs: 500,
       status: "pending",

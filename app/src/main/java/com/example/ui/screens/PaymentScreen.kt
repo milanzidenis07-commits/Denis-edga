@@ -31,8 +31,6 @@ import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -102,7 +100,7 @@ fun PaymentScreen(
     val issuedCode = membership?.joinCode.orEmpty()
     val status = membership?.status ?: "unpaid"
 
-    var selectedChannel by remember { mutableStateOf(PaymentChannel.CONTROL_NUMBER) }
+    var selectedChannel by remember { mutableStateOf(PaymentChannel.AIRTEL_LIPA) }
     var phoneInput by remember { mutableStateOf("") }
     var refInput by remember { mutableStateOf("") }
     var joinCodeInput by remember { mutableStateOf("") }
@@ -204,7 +202,15 @@ fun PaymentScreen(
                         color = Color.White.copy(alpha = 0.12f),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "LIPA NAMBA • ${PaymentConstants.MERCHANT_NAME.uppercase()}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = GoldBright
+                            )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -212,13 +218,13 @@ fun PaymentScreen(
                             ) {
                                 Column {
                                     Text(
-                                        text = "CONTROL NUMBER YAKO (MITANDAO YOTE)",
+                                        text = "Airtel Money",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = GoldBright
+                                        color = Color.White.copy(alpha = 0.8f)
                                     )
                                     Text(
-                                        text = controlNumber,
-                                        style = MaterialTheme.typography.headlineSmall,
+                                        text = PaymentConstants.AIRTEL_LIPA_NUMBER,
+                                        style = MaterialTheme.typography.titleLarge,
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.Bold,
                                         color = Color.White
@@ -226,59 +232,49 @@ fun PaymentScreen(
                                 }
                                 IconButton(
                                     onClick = {
-                                        copyToClipboard(context, "Control Number", controlNumber)
-                                        onCopiedToast("Control Number $controlNumber imenakiliwa!")
+                                        copyToClipboard(context, "Airtel Lipa Namba", PaymentConstants.AIRTEL_LIPA_NUMBER)
+                                        onCopiedToast("Airtel Lipa Namba ${PaymentConstants.AIRTEL_LIPA_NUMBER} imenakiliwa!")
                                     },
-                                    modifier = Modifier.testTag("copy_control_number_button")
+                                    modifier = Modifier.testTag("hero_copy_airtel_button")
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.ContentCopy,
-                                        contentDescription = "Nakili Control Number",
+                                        contentDescription = "Nakili Airtel Lipa Namba",
                                         tint = Color.White
                                     )
                                 }
                             }
-                            if (!hasAccess && !isCodeReady) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column {
+                                    Text(
+                                        text = "Tigo Pesa (Mixx by Yas)",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color.White.copy(alpha = 0.8f)
+                                    )
+                                    Text(
+                                        text = PaymentConstants.TIGO_LIPA_NUMBER,
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
+                                        copyToClipboard(context, "Tigo Lipa Namba", PaymentConstants.TIGO_LIPA_NUMBER)
+                                        onCopiedToast("Tigo Lipa Namba ${PaymentConstants.TIGO_LIPA_NUMBER} imenakiliwa!")
+                                    },
+                                    modifier = Modifier.testTag("hero_copy_tigo_button")
                                 ) {
-                                    TextButton(
-                                        onClick = onRegenerateControlNumber,
-                                        enabled = !isSubmitting,
-                                        modifier = Modifier.testTag("regenerate_control_button")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Refresh,
-                                            contentDescription = null,
-                                            tint = GoldBright,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = "Tengeneza Mpya",
-                                            color = GoldBright,
-                                            style = MaterialTheme.typography.labelMedium
-                                        )
-                                    }
-                                    TextButton(
-                                        onClick = { onCheckControlStatus(controlNumber) },
-                                        enabled = !isSubmitting,
-                                        modifier = Modifier.testTag("check_control_status_button")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Sync,
-                                            contentDescription = null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = "Kagua Malipo",
-                                            color = Color.White,
-                                            style = MaterialTheme.typography.labelMedium
-                                        )
-                                    }
+                                    Icon(
+                                        imageVector = Icons.Rounded.ContentCopy,
+                                        contentDescription = "Nakili Tigo Lipa Namba",
+                                        tint = Color.White
+                                    )
                                 }
                             }
                         }
@@ -417,23 +413,10 @@ fun PaymentScreen(
                 }
             }
 
-            // Quick Copy Lipa Namba & Control Number Cards
+            // Quick Copy Lipa Namba Cards
             Text(
-                text = "Chagua Njia ya Kulipia TZS 500 (${PaymentConstants.MERCHANT_NAME})",
+                text = "Chagua Lipa Namba ya Kulipia TZS 500 (${PaymentConstants.MERCHANT_NAME})",
                 style = MaterialTheme.typography.titleMedium
-            )
-
-            LipaNambaCard(
-                channel = PaymentChannel.CONTROL_NUMBER,
-                numberText = controlNumber,
-                brandColor = EmeraldDeep,
-                isSelected = selectedChannel == PaymentChannel.CONTROL_NUMBER,
-                copyTestTag = "copy_control_channel",
-                onSelect = { selectedChannel = PaymentChannel.CONTROL_NUMBER },
-                onCopy = {
-                    copyToClipboard(context, "Control Number", controlNumber)
-                    onCopiedToast("Control Number $controlNumber imenakiliwa!")
-                }
             )
 
             LipaNambaCard(
@@ -479,7 +462,7 @@ fun PaymentScreen(
                             style = MaterialTheme.typography.titleMedium
                         )
                         Text(
-                            text = "Baada ya kulipa TZS 500 kwa Control Number ($controlNumber) au Lipa Namba (${PaymentConstants.MERCHANT_NAME}), jaza muamala wako. Join Code yako itatokea hapa kiotomatiki baada ya uthibitisho.",
+                            text = "Baada ya kulipa TZS 500 kwa Lipa Namba (${PaymentConstants.AIRTEL_LIPA_NUMBER} Airtel au ${PaymentConstants.TIGO_LIPA_NUMBER} Tigo — ${PaymentConstants.MERCHANT_NAME}), jaza muamala wako. Join Code yako itatokea hapa baada ya uthibitisho.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

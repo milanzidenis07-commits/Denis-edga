@@ -74,7 +74,7 @@ fun PaymentBlueprintScreen(
                             style = MaterialTheme.typography.titleMedium
                         )
                         Text(
-                            text = "Lipa Namba & Control Number API Blueprint",
+                            text = "Mfumo wa Lipa Namba (Airtel & Tigo)",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -125,7 +125,7 @@ fun PaymentBlueprintScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                text = "DENIS Daraja • TZS 500",
+                                text = "DENIS MILANZI • TZS 500",
                                 style = MaterialTheme.typography.titleLarge,
                                 color = Color.White
                             )
@@ -142,7 +142,7 @@ fun PaymentBlueprintScreen(
                             }
                         }
                         Text(
-                            text = "Mpangilio wa kiufundi unaounganisha Airtel Lipa Namba ${PaymentConstants.AIRTEL_LIPA_NUMBER}, Tigo Lipa Namba ${PaymentConstants.TIGO_LIPA_NUMBER}, na Control Number za mitandao yote na Firestore.",
+                            text = "Mpangilio wa malipo unaotumia Airtel Lipa Namba ${PaymentConstants.AIRTEL_LIPA_NUMBER} na Tigo Lipa Namba ${PaymentConstants.TIGO_LIPA_NUMBER} (${PaymentConstants.MERCHANT_NAME}) pamoja na uthibitisho wa Firestore.",
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.White.copy(alpha = 0.9f)
                         )
@@ -180,30 +180,6 @@ fun PaymentBlueprintScreen(
                                 modifier = Modifier.weight(1f)
                             )
                         }
-                        Surface(
-                            shape = MaterialTheme.shapes.small,
-                            color = MaterialTheme.colorScheme.surface
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Control Number (Mitandao Yote)",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = controlNumber,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontFamily = FontFamily.Monospace,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
                     }
                 }
 
@@ -211,20 +187,20 @@ fun PaymentBlueprintScreen(
                 BlueprintNode(
                     step = "1",
                     icon = Icons.Rounded.QrCode2,
-                    title = "Kuzalisha Control Number (POST /create-control-number)",
-                    detail = "Mtumiaji akiingia kwa Google Sign-In, app inatengeneza Control Number ya kipekee ($controlNumber) ya TZS 500 pamoja na Airtel ${PaymentConstants.AIRTEL_LIPA_NUMBER} na Tigo ${PaymentConstants.TIGO_LIPA_NUMBER} (Jina: ${PaymentConstants.MERCHANT_NAME})."
+                    title = "Kuchagua Lipa Namba (${PaymentConstants.MERCHANT_NAME})",
+                    detail = "Mtumiaji akiingia kwa Google Sign-In, anapewa Airtel Lipa Namba ${PaymentConstants.AIRTEL_LIPA_NUMBER} au Tigo Lipa Namba ${PaymentConstants.TIGO_LIPA_NUMBER} (Jina: ${PaymentConstants.MERCHANT_NAME}) kwa mchango wa TZS 500."
                 )
                 BlueprintNode(
                     step = "2",
                     icon = Icons.Rounded.AccountBalanceWallet,
-                    title = "Malipo Kutoka Mtandao Wowote",
-                    detail = "Mwanachama analipa TZS 500 kupitia Airtel Money, Tigo Pesa (Mixx by Yas), M-Pesa, Halopesa au Benki kwa kutumia Control Number au Lipa Namba."
+                    title = "Malipo ya TZS 500 Moja kwa Moja",
+                    detail = "Mwanachama analipa TZS 500 kupitia Airtel Money au Tigo Pesa (Mixx by Yas); fedha zinaingia moja kwa moja kwa ${PaymentConstants.MERCHANT_NAME}."
                 )
                 BlueprintNode(
                     step = "3",
                     icon = Icons.Rounded.Api,
-                    title = "Webhook & Polling API (GET /status/{controlNumber})",
-                    detail = "Aggregator / Lipa Namba API inapokea malipo, inahakiki TZS 500 na mpokeaji DENIS Daraja, kisha inatuma webhook ya uthibitisho au app inakagua kupitia /v1/payments/status."
+                    title = "Uthibitisho wa Admin au API ya Lipa Namba",
+                    detail = "Mtumiaji anatuma namba ya muamala (Transaction ID). Admin (${PaymentConstants.ADMIN_EMAIL}) anahakiki na SMS iliyoingia (au kupitia API ikiwa imeunganishwa) na kuidhinisha."
                 )
                 BlueprintNode(
                     step = "4",
@@ -269,12 +245,13 @@ fun PaymentBlueprintScreen(
                         ) {
                             Text(
                                 text = """
-GET /v1/payments/status/$controlNumber
+Airtel Lipa Namba: ${PaymentConstants.AIRTEL_LIPA_NUMBER}
+Tigo Lipa Namba:   ${PaymentConstants.TIGO_LIPA_NUMBER}
 Response (200 OK):
 {
   "paid": true,
   "amountTzs": 500,
-  "merchantName": "DENIS Daraja",
+  "merchantName": "DENIS MILANZI",
   "joinCode": "LUDT-A9F2C1",
   "status": "code_ready"
 }
