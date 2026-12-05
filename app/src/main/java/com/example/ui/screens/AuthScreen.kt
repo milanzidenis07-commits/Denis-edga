@@ -68,7 +68,6 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
     val credentialManager = remember { CredentialManager.create(context) }
 
     var isLoading by remember { mutableStateOf(false) }
-    var isAutoChecking by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
@@ -76,12 +75,9 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
             context = context,
             credentialManager = credentialManager,
             onAuthSuccess = {
-                isAutoChecking = false
                 onAuthSuccess()
             },
-            onUnauthenticated = {
-                isAutoChecking = false
-            },
+            onUnauthenticated = {},
             scope = scope
         )
     }
@@ -160,7 +156,7 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                     elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Box(modifier = Modifier.height(188.dp).fillMaxWidth()) {
+                    Box(modifier = Modifier.height(156.dp).fillMaxWidth()) {
                         Image(
                             painter = painterResource(id = R.drawable.img_community_hero),
                             contentDescription = "Watu wakijadiliana kwa pamoja",
@@ -258,7 +254,7 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                                     }
                                 )
                             },
-                            enabled = !isLoading && !isAutoChecking,
+                            enabled = !isLoading,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.primary,
                                 contentColor = MaterialTheme.colorScheme.onPrimary
@@ -269,7 +265,7 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                                 .height(54.dp)
                                 .testTag("google_sign_in_button")
                         ) {
-                            if (isLoading || isAutoChecking) {
+                            if (isLoading) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(22.dp),
                                     color = MaterialTheme.colorScheme.onPrimary,
@@ -277,7 +273,7 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
-                                    text = if (isAutoChecking) "Inakagua akaunti..." else "Inaingia...",
+                                    text = "Inaingia...",
                                     style = MaterialTheme.typography.labelLarge
                                 )
                             } else {
