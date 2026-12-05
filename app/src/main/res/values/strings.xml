@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Let Us Discuss Together</string>
+    <string name="brand_header">LET US DISCUSS TOGETHER</string>
+    <string name="tagline">Majadiliano ya mada mbalimbali • Jiunge kwa TZS 500 tu</string>
+    <string name="sign_in_google">Ingia kwa Google</string>
+    <string name="sign_out">Toka</string>
+    <string name="pay_500_title">Mchango wa Kujiunga: TZS 500</string>
+    <string name="merchant_name">Let Us Discuss</string>
+</resources>

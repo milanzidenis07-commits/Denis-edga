@@ -1,0 +1,6 @@
+{
+  "name": "Let Us Discuss Together",
+  "description": "Community discussion groups on diverse topics with TZS 500 control-number contribution access.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

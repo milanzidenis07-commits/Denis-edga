@@ -1,0 +1,296 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Token-only Admin check (safe inside list/get/write; enforces email_verified)
+    function isAdminEmail() {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email == 'milanzidenis07@gmail.com';
+    }
+
+    // Paid active member check (used only on single-doc get, create, update — NEVER in allow list)
+    function isPaidMember() {
+      return isSignedIn() &&
+             exists(/databases/$(database)/documents/memberships/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/memberships/$(request.auth.uid)).data.status == 'active';
+    }
+
+    // --- ENTITY VALIDATION BLUEPRINTS ---
+    function isValidMembership(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.controlNumber is string && data.controlNumber.size() >= 6 && data.controlNumber.size() <= 24 &&
+             data.status in ['unpaid', 'pending', 'code_ready', 'active', 'suspended'] &&
+             data.amountTzs is int && (data.amountTzs == 0 || data.amountTzs == 500) &&
+             data.paymentChannel in ['', 'airtel_lipa', 'tigo_lipa', 'control_number'] &&
+             data.lastReference is string && data.lastReference.size() <= 64 &&
+             data.groupKey is string && data.groupKey.size() <= 64 &&
+             data.joinCode is string && data.joinCode.size() <= 32 &&
+             data.verifiedBy is string && data.verifiedBy.size() <= 120;
+    }
+
+    function isValidPaymentRequest(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 60 &&
+             data.userEmail is string && data.userEmail.size() <= 120 &&
+             data.phoneNumber is string && data.phoneNumber.size() >= 6 && data.phoneNumber.size() <= 20 &&
+             data.channel in ['airtel_lipa', 'tigo_lipa', 'control_number'] &&
+             data.lipaOrControlTarget is string && data.lipaOrControlTarget.size() >= 5 && data.lipaOrControlTarget.size() <= 30 &&
+             data.merchantName is string && data.merchantName.size() >= 2 && data.merchantName.size() <= 60 &&
+             data.transactionRef is string && data.transactionRef.size() >= 4 && data.transactionRef.size() <= 64 &&
+             data.amountTzs is int && data.amountTzs == 500 &&
+             data.status in ['pending', 'verified', 'rejected'] &&
+             data.reviewerNote is string && data.reviewerNote.size() <= 200;
+    }
+
+    function isValidTopic(data) {
+      return data.title is string && data.title.size() >= 3 && data.title.size() <= 100 &&
+             data.description is string && data.description.size() >= 5 && data.description.size() <= 400 &&
+             data.category is string && data.category.size() >= 2 && data.category.size() <= 40 &&
+             data.creatorId is string && data.creatorId.size() >= 1 && data.creatorId.size() <= 128 &&
+             data.creatorName is string && data.creatorName.size() >= 1 && data.creatorName.size() <= 60 &&
+             data.visibility in ['active', 'archived'] &&
+             data.messageCount is int && data.messageCount >= 0 &&
+             data.lastMessagePreview is string && data.lastMessagePreview.size() <= 140;
+    }
+
+    function isValidMessage(data) {
+      return data.topicId is string && data.topicId.size() >= 1 && data.topicId.size() <= 128 &&
+             data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60 &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 1000 &&
+             data.replyToSender is string && data.replyToSender.size() <= 60 &&
+             data.replyToSnippet is string && data.replyToSnippet.size() <= 120 &&
+             data.groupKey is string && data.groupKey.size() >= 12 && data.groupKey.size() <= 64 &&
+             data.likeCount is int && data.likeCount >= 0;
+    }
+
+    function isValidAppSetting(data) {
+      return data.groupKey is string && data.groupKey.size() >= 12 && data.groupKey.size() <= 64 &&
+             data.feeTzs is int && data.feeTzs == 500 &&
+             data.airtelLipaNumber is string && data.airtelLipaNumber.size() >= 5 && data.airtelLipaNumber.size() <= 24 &&
+             data.tigoLipaNumber is string && data.tigoLipaNumber.size() >= 5 && data.tigoLipaNumber.size() <= 24 &&
+             data.merchantName is string && data.merchantName.size() >= 2 && data.merchantName.size() <= 60;
+    }
+
+    // --- MEMBERSHIPS COLLECTION ---
+    match /memberships/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) &&
+                    (request.auth.uid == userId || isAdminEmail());
+
+      allow list: if isSignedIn() &&
+                     (resource.data.userId == request.auth.uid || isAdminEmail());
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidMembership(incoming()) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'controlNumber', 'status', 'amountTzs', 'paymentChannel', 'lastReference', 'groupKey', 'joinCode', 'verifiedBy', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'controlNumber', 'status', 'amountTzs', 'paymentChannel', 'lastReference', 'groupKey', 'joinCode', 'verifiedBy', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       (
+                         isAdminEmail() ||
+                         (
+                           request.auth.uid == userId &&
+                           incoming().userId == request.auth.uid &&
+                           incoming().status == 'unpaid' &&
+                           incoming().amountTzs == 0 &&
+                           incoming().groupKey == '' &&
+                           incoming().joinCode == '' &&
+                           incoming().verifiedBy == ''
+                         )
+                       );
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidMembership(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       (
+                         isAdminEmail() ||
+                         (
+                           request.auth.uid == userId &&
+                           existing().status in ['unpaid', 'pending'] &&
+                           incoming().status in ['unpaid', 'pending'] &&
+                           incoming().groupKey == existing().groupKey &&
+                           incoming().joinCode == existing().joinCode &&
+                           incoming().verifiedBy == existing().verifiedBy &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'controlNumber', 'status', 'amountTzs', 'paymentChannel', 'lastReference', 'updatedAt'])
+                         ) ||
+                         (
+                           request.auth.uid == userId &&
+                           existing().status == 'code_ready' &&
+                           incoming().status == 'active' &&
+                           incoming().joinCode == existing().joinCode &&
+                           incoming().groupKey == existing().groupKey &&
+                           incoming().amountTzs == existing().amountTzs &&
+                           incoming().verifiedBy == existing().verifiedBy &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isAdminEmail() && isValidId(userId);
+    }
+
+    // --- PAYMENT REQUESTS COLLECTION ---
+    match /payment_requests/{requestId} {
+      allow get: if isSignedIn() && isValidId(requestId) &&
+                    (existing().userId == request.auth.uid || isAdminEmail());
+
+      allow list: if isSignedIn() &&
+                     (resource.data.userId == request.auth.uid || isAdminEmail());
+
+      allow create: if isSignedIn() &&
+                       isValidId(requestId) &&
+                       isValidPaymentRequest(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'pending' &&
+                       incoming().amountTzs == 500 &&
+                       incoming().reviewerNote == '' &&
+                       incoming().keys().hasAll(['userId', 'userName', 'userEmail', 'phoneNumber', 'channel', 'lipaOrControlTarget', 'merchantName', 'transactionRef', 'amountTzs', 'status', 'reviewerNote', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'userName', 'userEmail', 'phoneNumber', 'channel', 'lipaOrControlTarget', 'merchantName', 'transactionRef', 'amountTzs', 'status', 'reviewerNote', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+      allow update: if isSignedIn() &&
+                       isValidId(requestId) &&
+                       isValidPaymentRequest(incoming()) &&
+                       isAdminEmail() &&
+                       existing().status == 'pending' &&
+                       incoming().status in ['verified', 'rejected'] &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewerNote', 'updatedAt']);
+
+      allow delete: if isAdminEmail() && isValidId(requestId);
+    }
+
+    // --- DISCUSSION TOPICS & MESSAGES ---
+    match /topics/{topicId} {
+      allow get: if isSignedIn() && isValidId(topicId) &&
+                    (existing().visibility == 'active' || isAdminEmail());
+
+      allow list: if isSignedIn() &&
+                     (resource.data.visibility == 'active' || isAdminEmail());
+
+      allow create: if isSignedIn() &&
+                       isValidId(topicId) &&
+                       isValidTopic(incoming()) &&
+                       (isAdminEmail() || (isPaidMember() && incoming().creatorId == request.auth.uid)) &&
+                       incoming().visibility == 'active' &&
+                       incoming().messageCount == 0 &&
+                       incoming().keys().hasAll(['title', 'description', 'category', 'creatorId', 'creatorName', 'visibility', 'messageCount', 'lastMessagePreview', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['title', 'description', 'category', 'creatorId', 'creatorName', 'visibility', 'messageCount', 'lastMessagePreview', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+      allow update: if isSignedIn() &&
+                       isValidId(topicId) &&
+                       isValidTopic(incoming()) &&
+                       incoming().creatorId == existing().creatorId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       (
+                         isAdminEmail() ||
+                         (
+                           isPaidMember() &&
+                           incoming().messageCount >= existing().messageCount &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['messageCount', 'lastMessagePreview', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isAdminEmail() && isValidId(topicId);
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(topicId) && isValidId(messageId) &&
+                      (isAdminEmail() || isPaidMember());
+
+        allow list: if isSignedIn() &&
+                       (isAdminEmail() || (resource.data.groupKey is string && resource.data.groupKey.size() >= 12));
+
+        allow create: if isSignedIn() &&
+                         isValidId(topicId) &&
+                         isValidId(messageId) &&
+                         isValidMessage(incoming()) &&
+                         incoming().topicId == topicId &&
+                         incoming().senderId == request.auth.uid &&
+                         incoming().likeCount == 0 &&
+                         exists(/databases/$(database)/documents/topics/$(topicId)) &&
+                         (
+                           isAdminEmail() ||
+                           (
+                             isPaidMember() &&
+                             incoming().groupKey == get(/databases/$(database)/documents/memberships/$(request.auth.uid)).data.groupKey
+                           )
+                         ) &&
+                         incoming().keys().hasAll(['topicId', 'senderId', 'senderName', 'text', 'replyToSender', 'replyToSnippet', 'groupKey', 'likeCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['topicId', 'senderId', 'senderName', 'text', 'replyToSender', 'replyToSnippet', 'groupKey', 'likeCount', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+        allow update: if isSignedIn() &&
+                         isValidId(topicId) &&
+                         isValidId(messageId) &&
+                         isValidMessage(incoming()) &&
+                         incoming().topicId == existing().topicId &&
+                         incoming().senderId == existing().senderId &&
+                         incoming().groupKey == existing().groupKey &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         (
+                           isAdminEmail() ||
+                           (
+                             isPaidMember() &&
+                             (
+                               (incoming().likeCount == existing().likeCount + 1 &&
+                                incoming().diff(existing()).affectedKeys().hasOnly(['likeCount', 'updatedAt'])) ||
+                               (existing().senderId == request.auth.uid &&
+                                incoming().diff(existing()).affectedKeys().hasOnly(['text', 'updatedAt']))
+                             )
+                           )
+                         );
+
+        allow delete: if isSignedIn() && isValidId(topicId) && isValidId(messageId) &&
+                         (isAdminEmail() || existing().senderId == request.auth.uid);
+      }
+    }
+
+    // --- APP SETTINGS (ADMIN & PAID CONFIG) ---
+    match /app_settings/{settingId} {
+      allow get: if isAdminEmail() || isPaidMember();
+      allow list: if isAdminEmail();
+      allow create, update: if isAdminEmail() &&
+                               isValidId(settingId) &&
+                               isValidAppSetting(incoming()) &&
+                               incoming().keys().hasAll(['groupKey', 'feeTzs', 'airtelLipaNumber', 'tigoLipaNumber', 'merchantName', 'updatedAt']) &&
+                               incoming().keys().hasOnly(['groupKey', 'feeTzs', 'airtelLipaNumber', 'tigoLipaNumber', 'merchantName', 'updatedAt']) &&
+                               incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+      allow delete: if false;
+    }
+  }
+}

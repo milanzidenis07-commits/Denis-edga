@@ -1,0 +1,185 @@
+{
+  "entities": {
+    "Membership": {
+      "title": "Membership",
+      "description": "Tracks a user's 500 TZS group access status, personal control number, and unlocked group access key.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the member" },
+        "displayName": { "type": "string", "description": "Member display name" },
+        "controlNumber": { "type": "string", "description": "Unique 500 TZS payment control number" },
+        "status": {
+          "type": "string",
+          "enum": ["unpaid", "pending", "active", "suspended"],
+          "description": "Access state of the user"
+        },
+        "amountTzs": { "type": "integer", "description": "Contribution amount in TZS (0 or 500)" },
+        "paymentChannel": { "type": "string", "description": "Selected payment channel" },
+        "lastReference": { "type": "string", "description": "Last submitted transaction reference" },
+        "groupKey": { "type": "string", "description": "Group access token populated after verification" },
+        "joinCode": { "type": "string", "description": "Auto-issued join code after 500 TZS payment confirmation" },
+        "verifiedBy": { "type": "string", "description": "Verifier source (admin or api_webhook)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "controlNumber",
+        "status",
+        "amountTzs",
+        "paymentChannel",
+        "lastReference",
+        "groupKey",
+        "joinCode",
+        "verifiedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PaymentRequest": {
+      "title": "PaymentRequest",
+      "description": "Payment verification submission for 500 TZS via Airtel Lipa Namba 327714396, Tigo Lipa Namba 179212374 (DENIS Daraja), or Control Number.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Submitter Firebase UID" },
+        "userName": { "type": "string", "description": "Submitter display name" },
+        "userEmail": { "type": "string", "description": "Submitter email (PII)" },
+        "phoneNumber": { "type": "string", "description": "Mobile money phone number (PII)" },
+        "channel": {
+          "type": "string",
+          "enum": ["airtel_lipa", "tigo_lipa", "control_number"],
+          "description": "Payment channel used"
+        },
+        "lipaOrControlTarget": { "type": "string", "description": "327714396, 179212374, or control number" },
+        "merchantName": { "type": "string", "description": "Recipient merchant name (DENIS Daraja)" },
+        "transactionRef": { "type": "string", "description": "Mobile money transaction SMS reference" },
+        "amountTzs": { "type": "integer", "description": "Fixed 500 TZS contribution" },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "verified", "rejected"],
+          "description": "Verification status"
+        },
+        "reviewerNote": { "type": "string", "description": "Admin or API note" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": [
+        "userId",
+        "userName",
+        "userEmail",
+        "phoneNumber",
+        "channel",
+        "lipaOrControlTarget",
+        "merchantName",
+        "transactionRef",
+        "amountTzs",
+        "status",
+        "reviewerNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DiscussionTopic": {
+      "title": "DiscussionTopic",
+      "description": "A discussion topic room within Let Us Discuss Together.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Topic title" },
+        "description": { "type": "string", "description": "Topic overview" },
+        "category": { "type": "string", "description": "Topic category" },
+        "creatorId": { "type": "string", "description": "Creator UID" },
+        "creatorName": { "type": "string", "description": "Creator display name" },
+        "visibility": { "type": "string", "enum": ["active", "archived"], "description": "Topic visibility" },
+        "messageCount": { "type": "integer", "description": "Total messages count" },
+        "lastMessagePreview": { "type": "string", "description": "Snippet of latest message" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": [
+        "title",
+        "description",
+        "category",
+        "creatorId",
+        "creatorName",
+        "visibility",
+        "messageCount",
+        "lastMessagePreview",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DiscussionMessage": {
+      "title": "DiscussionMessage",
+      "description": "A message posted inside a discussion topic by a verified 500 TZS member.",
+      "type": "object",
+      "properties": {
+        "topicId": { "type": "string", "description": "Parent topic ID" },
+        "senderId": { "type": "string", "description": "Author UID" },
+        "senderName": { "type": "string", "description": "Author display name" },
+        "text": { "type": "string", "description": "Message body" },
+        "replyToSender": { "type": "string", "description": "Quoted author name if replying" },
+        "replyToSnippet": { "type": "string", "description": "Quoted message snippet" },
+        "groupKey": { "type": "string", "description": "Group access key matching active membership" },
+        "likeCount": { "type": "integer", "description": "Number of likes" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": [
+        "topicId",
+        "senderId",
+        "senderName",
+        "text",
+        "replyToSender",
+        "replyToSnippet",
+        "groupKey",
+        "likeCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AppSetting": {
+      "title": "AppSetting",
+      "description": "System payment and group access configuration managed by Admin.",
+      "type": "object",
+      "properties": {
+        "groupKey": { "type": "string", "description": "Active group access secret key" },
+        "feeTzs": { "type": "integer", "description": "Contribution fee (500)" },
+        "airtelLipaNumber": { "type": "string", "description": "327714396" },
+        "tigoLipaNumber": { "type": "string", "description": "179212374" },
+        "merchantName": { "type": "string", "description": "DENIS Daraja" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": [
+        "groupKey",
+        "feeTzs",
+        "airtelLipaNumber",
+        "tigoLipaNumber",
+        "merchantName",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/memberships/{userId}": {
+      "schema": { "$ref": "#/entities/Membership" },
+      "description": "User group access records and control numbers"
+    },
+    "/payment_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/PaymentRequest" },
+      "description": "Submitted 500 TZS payment verification requests"
+    },
+    "/topics/{topicId}": {
+      "schema": { "$ref": "#/entities/DiscussionTopic" },
+      "description": "Community discussion topics across categories"
+    },
+    "/topics/{topicId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/DiscussionMessage" },
+      "description": "Messages inside each discussion topic"
+    },
+    "/app_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/AppSetting" },
+      "description": "Admin-managed group key and merchant Lipa Namba configuration"
+    }
+  }
+}
